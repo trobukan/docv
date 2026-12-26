@@ -1,22 +1,32 @@
-# Docv (Visualizador de documentación CLI)
+# Docv (visualizador de documentación)
 
-`docv` es una herramienta ligera de linea de comandos (CLI) desarrolada en **Go** que permite explorar y visualizar la documentación local del sistema (ubicada en `/usr/share/doc`) de forma rápida a través de un servidor HTTP local y el navegador web.
+`docv` es una herramienta de línea de comandos escrita en **Go** para leer en el navegador la documentación local de `/usr/share/doc`, mediante un servidor HTTP local.
 
 ## Requisitos
-- **Go** (versión 1.22 o superior recomendada)
-- Sistema operativo Linux (con la ruta `/usr/share/doc` disponible)
-- **xdg-utils** (necesario para que `xdg-open` abra el navegador)
+- Go 1.22 o superior
+- Linux con `/usr/share/doc`
+- `xdg-utils` (opcional, para abrir el navegador automáticamente)
 
 ## Compilación
 ```bash
 make
-```
-o 
-```bash
-go build -o docv ./cmd/docv/main.go
+# o bien
+go build -o docv ./cmd/docv
 ```
 
-# Uso
+## Uso
 ```bash
-./docv flatpak 
+./docv [opciones] <nombre-del-doc>
+./docv flatpak
+./docv -port=9090 -no-browser flatpak
 ```
+
+| Opción | Descripción | Valor por defecto |
+|---|---|---|
+| `-port` | Puerto del servidor | `8080` |
+| `-no-browser` | No abre el navegador | `false` |
+
+Para detener el servidor, presiona `Ctrl+C`.
+
+## Seguridad
+El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.
