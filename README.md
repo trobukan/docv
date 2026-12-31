@@ -1,9 +1,38 @@
-# Docv (visualizador de documentación)
+# docv
 
-`docv` es una herramienta de línea de comandos escrita en **Go** para leer en el navegador la documentación local de `/usr/share/doc`, mediante un servidor HTTP local.
+Lee la documentación que ya tienes instalada en Linux. `docv` abre un catálogo
+de `/usr/share/doc` en tu navegador o te lleva directamente al manual de un
+paquete. El catálogo y el lector de Markdown funcionan sin conexión.
+
+[Descargas](https://github.com/trobukan/docv/releases) · [Tareas pendientes](https://github.com/trobukan/docv/milestone/1) · [Licencia MIT](LICENSE)
+
+| Catálogo en modo oscuro | Lector Markdown en modo claro |
+|---|---|
+| [![Catálogo de paquetes con búsqueda y favoritos](docs/screenshots/catalog.png)](docs/screenshots/catalog.png) | [![README de btop en el lector](docs/screenshots/reader.png)](docs/screenshots/reader.png) |
+
+## Inicio rápido
+
+Descarga de **Releases** el archivo para Linux correspondiente a tu arquitectura
+(`amd64` para `x86_64`, `arm64` para `aarch64`) y `checksums.txt`.
+Por ejemplo, para `amd64`:
+
+```bash
+sha256sum --check --ignore-missing checksums.txt
+tar -xzf docv_linux_amd64.tar.gz
+./docv -version
+./docv
+```
+
+Comprueba que el archivo descargado figure como válido antes de extraerlo.
+También puedes abrir un paquete instalado, por ejemplo `./docv btop`.
+Pulsa `Ctrl+C` en la terminal para detener el servidor.
+
+**Estado alfa:** el lector integrado admite HTML y Markdown. La lectura de
+texto plano con formato, archivos comprimidos, páginas man y GNU Info sigue
+pendiente. El contenido disponible depende de tu distribución.
 
 ## Requisitos
-- Go 1.27.3 o superior
+- Go 1.27.3 o superior solo para compilar desde el código fuente
 - Linux con `/usr/share/doc`
 - `xdg-utils` (opcional, para abrir el navegador automáticamente)
 
@@ -36,8 +65,9 @@ para ver todos los comandos.
 |---|---|---|
 | `-port` | Puerto del servidor | `8080` |
 | `-no-browser` | No abre el navegador | `false` |
+| `-version` | Muestra la versión y termina | `false` |
 
-Para detener el servidor, presiona `Ctrl+C`.
+Con `-port=0` el sistema elige un puerto libre.
 
 ## Catálogo
 Sin argumentos, `docv` abre el catálogo de `/usr/share/doc`. Pulsa `/` para
@@ -80,7 +110,9 @@ Conserva los enlaces relativos y las imágenes locales. Por seguridad y para
 funcionar sin conexión, omite el HTML crudo y bloquea las imágenes externas.
 
 ## Seguridad
-El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.
+El servidor escucha solo en `127.0.0.1` y limita el acceso a `/usr/share/doc`.
+El HTML local se muestra en un marco aislado, pero puede ejecutar scripts y
+solicitar recursos externos. Abre documentación de fuentes de confianza.
 
 ## Estructura del proyecto
 

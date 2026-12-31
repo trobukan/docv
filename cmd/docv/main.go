@@ -17,10 +17,18 @@ import (
 
 const docRoot = "/usr/share/doc"
 
+var version = "dev"
+
 func main() {
+	showVersion := flag.Bool("version", false, "Mostrar la versión y salir")
 	port := flag.String("port", "8080", "Puerto del servidor HTTP")
 	noBrowser := flag.Bool("no-browser", false, "No abrir el navegador automáticamente")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("docv", version)
+		return
+	}
 
 	if flag.NArg() > 1 {
 		fmt.Println("Uso: docv [opciones] [nombre-del-doc]")
