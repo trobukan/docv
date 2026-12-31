@@ -32,7 +32,7 @@ texto plano con formato, archivos comprimidos, páginas man y GNU Info sigue
 pendiente. El contenido disponible depende de tu distribución.
 
 ## Requisitos
-- Go 1.27.3 o superior solo para compilar desde el código fuente
+- Go 1.27.5 o superior solo para compilar desde el código fuente
 - Linux con `/usr/share/doc`
 - `xdg-utils` (opcional, para abrir el navegador automáticamente)
 
