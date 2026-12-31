@@ -82,6 +82,6 @@ func catalog(docs fs.FS) http.Handler {
 		}
 	})
 	mux.Handle("GET /assets/", http.StripPrefix("/assets", http.FileServerFS(assets)))
-	mux.Handle("GET /docs/", http.StripPrefix("/docs", reader(docs, true)))
+	mux.Handle("GET /docs/", http.StripPrefix("/docs", reader(docs, "")))
 	return mux
 }

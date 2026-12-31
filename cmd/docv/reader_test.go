@@ -1,12 +1,58 @@
 package main
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestReaderNavigation(t *testing.T) {
+	docs := fstest.MapFS{
+		"pkg #1/index.html":   {Data: []byte("original")},
+		"pkg #1/sub/guide.md": {Data: []byte("# Guía")},
+		"pkg #1/site.css":     {Data: []byte("body {}")},
+	}
+	pkg, err := fs.Sub(docs, "pkg #1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		handler http.Handler
+		root    string
+		catalog bool
+	}{
+		{catalog(docs), "/docs/pkg%20%231/", true},
+		{reader(pkg, "pkg #1"), "/", false},
+	} {
+		for _, check := range []struct{ path, want string }{
+			{"", `<iframe sandbox="allow-scripts allow-popups"`},
+			{"?files", `href="./index.html"`},
+			{"sub/guide.md", `href="` + tc.root + `?files"`},
+			{"sub/guide.md", `pkg #1</a> / sub/guide.md`},
+			{"?raw=1", "original"},
+			{"site.css", "body {}"},
+		} {
+			req := httptest.NewRequest("GET", tc.root+check.path, nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			tc.handler.ServeHTTP(w, req)
+			body := w.Body.String()
+			if w.Code != 200 || !strings.Contains(body, check.want) {
+				t.Errorf("%s: esperado %q, recibido %d %s", req.URL, check.want, w.Code, body)
+			}
+			if check.path == "?raw=1" || check.path == "site.css" {
+				if !strings.HasPrefix(w.Header().Get("Content-Security-Policy"), "sandbox ") || body != check.want {
+					t.Errorf("%s: recurso modificado o sin aislamiento", req.URL)
+				}
+			} else if strings.Contains(body, `href="/#volver"`) != tc.catalog {
+				t.Errorf("%s: enlace al catálogo incorrecto", req.URL)
+			}
+		}
+	}
+}
 
 func TestMarkdownReader(t *testing.T) {
 	docs := fstest.MapFS{
@@ -17,7 +63,7 @@ func TestMarkdownReader(t *testing.T) {
 		prefix, assets string
 	}{
 		{catalog(docs), "/docs", "/assets"},
-		{reader(docs, false), "", "/-docv"},
+		{reader(docs, "local"), "", "/-docv"},
 	} {
 		w := httptest.NewRecorder()
 		tc.handler.ServeHTTP(w, httptest.NewRequest("GET", tc.prefix+"/pkg/README.MD", nil))

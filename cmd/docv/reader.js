@@ -34,7 +34,7 @@ for (const heading of document.querySelectorAll('article :is(h1,h2,h3)[id]')) {
 	if (heading.tagName === 'H3') link.className = 'sub';
 	toc.append(link);
 }
-toc.parentElement.hidden = toc.childElementCount < 2;
+if (toc) toc.parentElement.hidden = toc.childElementCount < 2;
 
 for (const block of document.querySelectorAll('article pre')) {
 	const copy = document.createElement('button');
