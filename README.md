@@ -14,6 +14,16 @@ make
 go build -o docv ./cmd/docv
 ```
 
+`make` solo compila. Usa `make run` para abrir el catálogo o
+`make run ARGS="-no-browser btop"` para pasar opciones y un paquete.
+`make check` ejecuta `go vet`, las pruebas con `-race` y la compilación.
+La detección de carreras requiere cgo y un compilador de C compatible.
+
+Con `make install` se instala el binario en `~/.local/bin` sin usar `sudo`.
+Puedes cambiar el destino con `PREFIX` o preparar un paquete con
+`make install PREFIX=/usr DESTDIR="$PWD/pkg"`. Consulta `make help`
+para ver todos los comandos.
+
 ## Uso
 ```bash
 ./docv [opciones] [nombre-del-doc]
