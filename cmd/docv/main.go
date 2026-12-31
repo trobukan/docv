@@ -96,7 +96,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		handler = reader(pkg.FS(), false)
+		handler = reader(pkg.FS(), filepath.Clean(name))
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", *port))

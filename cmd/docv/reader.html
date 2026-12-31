@@ -3,28 +3,37 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>{{.Name}} · docv</title>
+	<title>{{.Package}} / {{.Name}} · docv</title>
 	{{$assets := "/-docv"}}{{if .Catalog}}{{$assets = "/assets"}}{{end}}
 	<link rel="stylesheet" href="{{$assets}}/catalog.css">
 	<link rel="stylesheet" href="{{$assets}}/reader.css">
 	<script defer src="{{$assets}}/reader.js"></script>
 </head>
-<body>
+<body {{if .Frame}}class="framed"{{end}}>
 	<header>
 		<a class="brand" href="#top" title="Volver al inicio">docv</a>
 		<nav>
-			{{if .Catalog}}<a href="/">← catálogo</a>{{end}}
-			<a href="./">archivos</a>
+			{{if .Catalog}}<a href="/#volver">← catálogo</a>{{end}}
+			<a href="{{.FilesURL}}">archivos</a>
 			<button id="theme" aria-label="Cambiar tema">☼</button>
 		</nav>
 	</header>
 	<main>
-		<div class="path">{{.Name}}</div>
+		<div class="path"><a href="{{.FilesURL}}">{{.Package}}</a> / {{.Name}}</div>
+		{{if .Frame}}
+		<iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" src="{{.Frame}}"></iframe>
+		{{else if .Listing}}
+		<ul>
+			{{range .Entries}}<li><a href="{{.URL}}">{{.Name}}</a></li>
+			{{else}}<li>directorio vacío</li>{{end}}
+		</ul>
+		{{else}}
 		<details hidden>
 			<summary>índice</summary>
 			<div id="toc"></div>
 		</details>
 		<article>{{.Content}}</article>
+		{{end}}
 	</main>
 </body>
 </html>

@@ -70,6 +70,9 @@ for (const { name, link, star } of rows) {
 		filter();
 	};
 	link.onclick = () => {
+		try {
+			sessionStorage.setItem('docv.catalog', JSON.stringify({ view, query: search.value, y: scrollY }));
+		} catch { /* El catálogo sigue disponible sin almacenamiento. */ }
 		settings.recent = [name, ...settings.recent.filter(item => item !== name)].slice(0, 20);
 		save();
 	};
@@ -88,3 +91,13 @@ document.addEventListener('keydown', event => {
 
 applyTheme();
 filter();
+if (location.hash === '#volver') {
+	try {
+		const state = JSON.parse(sessionStorage.getItem('docv.catalog'));
+		if (state) {
+			search.value = state.query;
+			[...tabs].find(tab => tab.dataset.view === state.view)?.click();
+			scrollTo(0, state.y);
+		}
+	} catch { /* Mostrar el catálogo completo si no hay datos válidos. */ }
+}

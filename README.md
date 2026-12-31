@@ -63,6 +63,12 @@ Los recursos se incluyen en el binario, incluida la tipografía
 Si ninguno coincide, se muestra el listado del directorio. Con `-no-browser`
 se imprime la misma URL que se abriría en el navegador.
 
+## Navegación del lector
+En Markdown y HTML se muestran el paquete y la ruta. Pulsa `archivos` para
+ver el contenido del paquete incluso si tiene un `index.html`. Si entraste
+desde el catálogo, `← catálogo` recupera la vista, la búsqueda y la posición
+guardadas en esa pestaña. El HTML local se abre en un marco aislado.
+
 ## Lector de Markdown
 El catálogo y el acceso directo por paquete muestran los archivos `.md` y
 `.markdown` de hasta 8 MiB con Goldmark. El lector ofrece tablas, un índice
