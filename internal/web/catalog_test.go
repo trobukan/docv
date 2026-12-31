@@ -1,4 +1,4 @@
-package main
+package web
 
 import (
 	"io/fs"
@@ -11,7 +11,7 @@ import (
 )
 
 func TestCatalog(t *testing.T) {
-	handler := catalog(fstest.MapFS{
+	handler := Catalog(fstest.MapFS{
 		"pkg #1/guide.html":      {Data: []byte("manual")},
 		"pkg #1/site.css":        {Data: []byte("body {}")},
 		"nested/docs/index.html": {Data: []byte("índice")},

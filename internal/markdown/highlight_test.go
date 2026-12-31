@@ -1,7 +1,6 @@
-package main
+package markdown
 
 import (
-	"bytes"
 	"html"
 	"regexp"
 	"strings"
@@ -12,11 +11,11 @@ func TestHighlight(t *testing.T) {
 	code := "func main() {\n\tprintln(\"<script>&\")\n}\n"
 	tags := regexp.MustCompile(`</?span[^>]*>`)
 	for _, lang := range []string{"go", "unknown-docv", ""} {
-		var out bytes.Buffer
-		if err := markdown.Convert([]byte("```"+lang+"\n"+code+"```\n"), &out); err != nil {
+		out, err := Render([]byte("```" + lang + "\n" + code + "```\n"))
+		if err != nil {
 			t.Fatal(err)
 		}
-		body := out.String()
+		body := string(out)
 		if strings.Contains(body, "<script>") || strings.Contains(body, "<span") != (lang == "go") {
 			t.Errorf("%q: resaltado o escape incorrecto: %s", lang, body)
 		}

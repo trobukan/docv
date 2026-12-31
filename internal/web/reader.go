@@ -1,7 +1,6 @@
-package main
+package web
 
 import (
-	"bytes"
 	"html/template"
 	"io"
 	"io/fs"
@@ -11,20 +10,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/renderer"
-	"github.com/yuin/goldmark/util"
+	"github.com/trobukan/docv/internal/markdown"
 )
-
-var markdown = goldmark.New(
-	goldmark.WithExtensions(extension.GFM),
-	goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(codeRenderer{}, 500))),
-)
-
-var readerPage = template.Must(template.ParseFS(assets, "reader.html"))
 
 type article struct {
 	Package, Name, FilesURL string
@@ -38,8 +25,8 @@ type fileLink struct {
 	Name, URL string
 }
 
-// Un paquete vacío indica que la primera parte de la ruta identifica el paquete.
-func reader(docs fs.FS, pkg string) http.Handler {
+// Reader sirve un paquete o, si pkg está vacío, lo obtiene de la ruta.
+func Reader(docs fs.FS, pkg string) http.Handler {
 	files := http.FileServerFS(docs)
 	mux := http.NewServeMux()
 	if pkg == "" {
@@ -47,7 +34,7 @@ func reader(docs fs.FS, pkg string) http.Handler {
 			http.Redirect(w, r, "/", http.StatusFound)
 		})
 	} else {
-		mux.Handle("GET /-docv/", http.StripPrefix("/-docv", http.FileServerFS(assets)))
+		mux.Handle("GET /-docv/", staticFiles("/-docv"))
 	}
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Accept, Sec-Fetch-Dest")
@@ -142,12 +129,10 @@ func renderMarkdown(w http.ResponseWriter, docs fs.FS, name string, data article
 		http.Error(w, "El documento supera los 8 MiB", http.StatusRequestEntityTooLarge)
 		return
 	}
-	var html bytes.Buffer
-	if err := markdown.Convert(source, &html); err != nil {
+	data.Content, err = markdown.Render(source)
+	if err != nil {
 		http.Error(w, "No se pudo convertir el documento", http.StatusInternalServerError)
 		return
 	}
-	// Goldmark omite el HTML crudo y las URL peligrosas por defecto.
-	data.Content = template.HTML(html.String())
 	renderArticle(w, data)
 }

@@ -1,11 +1,11 @@
-package main
+package docs
 
 import (
 	"testing"
 	"testing/fstest"
 )
 
-func TestDocumentPath(t *testing.T) {
+func TestStartPath(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files []string
@@ -28,12 +28,12 @@ func TestDocumentPath(t *testing.T) {
 			for _, name := range tc.files {
 				docs[name] = &fstest.MapFile{}
 			}
-			got, err := documentPath(docs)
+			got, err := StartPath(docs)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got != tc.want {
-				t.Fatalf("documentPath() = %q, esperado %q", got, tc.want)
+				t.Fatalf("StartPath() = %q, esperado %q", got, tc.want)
 			}
 		})
 	}

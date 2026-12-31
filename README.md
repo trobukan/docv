@@ -49,7 +49,7 @@ El navegador guarda el tema, los favoritos y los últimos 20 paquetes abiertos
 en el almacenamiento local de cada puerto.
 
 Los recursos se incluyen en el binario, incluida la tipografía
-[JetBrains Mono](cmd/docv/OFL.txt). El catálogo funciona sin conexión.
+[JetBrains Mono](internal/web/static/OFL.txt). El catálogo funciona sin conexión.
 
 ## Selección del documento
 `docv` abre el primer documento disponible en este orden:
@@ -81,3 +81,17 @@ funcionar sin conexión, omite el HTML crudo y bloquea las imágenes externas.
 
 ## Seguridad
 El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.
+
+## Estructura del proyecto
+
+```text
+cmd/docv/           Entrada de la CLI y arranque del servidor
+internal/docs/      Selección del documento principal
+internal/markdown/  Conversión a HTML y resaltado de código
+internal/web/       Rutas HTTP, catálogo y lector
+  templates/        Plantillas HTML
+  static/           CSS, JavaScript y tipografía
+```
+
+Las pruebas viven junto al código de cada paquete. Go incorpora los recursos
+web al compilar, así que basta con distribuir el binario `docv`.

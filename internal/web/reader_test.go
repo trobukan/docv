@@ -1,4 +1,4 @@
-package main
+package web
 
 import (
 	"io/fs"
@@ -24,8 +24,8 @@ func TestReaderNavigation(t *testing.T) {
 		root    string
 		catalog bool
 	}{
-		{catalog(docs), "/docs/pkg%20%231/", true},
-		{reader(pkg, "pkg #1"), "/", false},
+		{Catalog(docs), "/docs/pkg%20%231/", true},
+		{Reader(pkg, "pkg #1"), "/", false},
 	} {
 		for _, check := range []struct{ path, want string }{
 			{"", `<iframe sandbox="allow-scripts allow-popups"`},
@@ -62,8 +62,8 @@ func TestMarkdownReader(t *testing.T) {
 		handler        http.Handler
 		prefix, assets string
 	}{
-		{catalog(docs), "/docs", "/assets"},
-		{reader(docs, "local"), "", "/-docv"},
+		{Catalog(docs), "/docs", "/assets"},
+		{Reader(docs, "local"), "", "/-docv"},
 	} {
 		w := httptest.NewRecorder()
 		tc.handler.ServeHTTP(w, httptest.NewRequest("GET", tc.prefix+"/pkg/README.MD", nil))
