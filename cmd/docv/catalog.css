@@ -1,0 +1,96 @@
+@font-face {
+	font-family: 'JetBrains Mono';
+	font-weight: 400 800;
+	font-display: swap;
+	src: url('/assets/jetbrains-mono.woff2') format('woff2');
+}
+
+:root {
+	--nav-height: 60px;
+	scroll-padding-top: calc(var(--nav-height) + 54px);
+	color-scheme: dark;
+	--bg: #1a1a1a;
+	--text: #edede8;
+	--body: #c9c9c4;
+	--muted: #989893;
+	--line: #2c2c2c;
+	--accent: #8996e7;
+}
+
+:root.light {
+	color-scheme: light;
+	--bg: #fafaf7;
+	--text: #1a1a1a;
+	--body: #383834;
+	--muted: #686863;
+	--line: #deded8;
+	--accent: #4959b1;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 15px/1.5 'JetBrains Mono', monospace;
+}
+
+::selection { background: var(--accent); color: var(--bg); }
+a { color: inherit; text-decoration: none; }
+button, input {
+	font: inherit;
+	color: inherit;
+	background: none;
+	padding: 0;
+	border: 0;
+}
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+header, nav, label, li, li a {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+header, label {
+	position: sticky;
+	background: var(--bg);
+	z-index: 1;
+}
+header {
+	top: 0;
+	height: var(--nav-height);
+	margin-top: 39px;
+	padding: 0 72px;
+	font-weight: 500;
+	z-index: 2;
+}
+.brand { font-style: italic; }
+nav { gap: 27px; }
+#theme { font: 22px/1 sans-serif; width: 24px; }
+.path, label span, button[aria-pressed=true], button:hover, a:hover, li:focus-within a {
+	color: var(--accent);
+}
+main { width: min(760px, calc(100% - 48px)); margin: 73px auto 64px; }
+h1 { margin: 14px 0 36px; font: 800 clamp(60px, 12vw, 96px)/1.05 'JetBrains Mono', monospace; }
+label { top: var(--nav-height); border-bottom: 1px solid var(--line); gap: 12px; padding: 10px 0; }
+label:focus-within { border-color: var(--accent); }
+input { flex: 1; min-width: 0; font-size: 16px; }
+input:focus-visible { outline: none; }
+input::placeholder, p, kbd, small, li button { color: var(--muted); }
+kbd, p, small { font: inherit; font-size: 13px; }
+p { margin: 28px 0 10px; }
+ul { margin: 0; padding: 0; color: var(--body); }
+li { border-bottom: 1px solid var(--line); gap: 16px; }
+li a { flex: 1; padding: 12px 0; gap: 12px; overflow-wrap: anywhere; }
+li button { font: 19px sans-serif; width: 32px; min-height: 44px; }
+[hidden] { display: none; }
+@media (max-width: 680px) {
+	:root { --nav-height: 48px; }
+	header { margin-top: 13px; padding: 0 24px; font-size: 13px; }
+	nav { gap: 12px; }
+	main { margin-top: 43px; }
+	kbd { display: none; }
+}
+@media (max-width: 360px) {
+	header { padding: 0 12px; font-size: 12px; }
+	nav { gap: 8px; }
+}
