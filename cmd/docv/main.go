@@ -3,67 +3,32 @@ package main
 import (
 	"flag"
 	"fmt"
-	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
-	"strings"
+
+	"github.com/trobukan/docv/internal/docs"
+	"github.com/trobukan/docv/internal/web"
 )
 
 const docRoot = "/usr/share/doc"
 
-func documentPath(docs fs.FS) (string, error) {
-	entries, err := fs.ReadDir(docs, ".")
-	if err != nil {
-		return "", fmt.Errorf("listar documentación: %w", err)
-	}
-	files := make(map[string]string)
-	var html []string
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() {
-			continue
-		}
-		name := entry.Name()
-		files[strings.ToLower(name)] = name
-		if strings.EqualFold(path.Ext(name), ".html") {
-			html = append(html, name)
-		}
-	}
-	// FileServer sirve index.html desde la URL del directorio.
-	if name := files["index.html"]; name == "index.html" {
-		return "/", nil
-	} else if name != "" {
-		return "/" + name, nil
-	}
-	for _, prefix := range []string{"html/", "docs/"} {
-		info, err := fs.Stat(docs, prefix+"index.html")
-		if err == nil && info.Mode().IsRegular() {
-			return "/" + prefix, nil
-		}
-	}
-	if name := files["readme.html"]; name != "" {
-		return "/" + name, nil
-	}
-	if len(html) == 1 {
-		return "/" + html[0], nil
-	}
-	for _, key := range []string{"readme.md", "readme.txt", "readme"} {
-		if name := files[key]; name != "" {
-			return "/" + name, nil
-		}
-	}
-	return "/", nil
-}
+var version = "dev"
 
 func main() {
+	showVersion := flag.Bool("version", false, "Mostrar la versión y salir")
 	port := flag.String("port", "8080", "Puerto del servidor HTTP")
 	noBrowser := flag.Bool("no-browser", false, "No abrir el navegador automáticamente")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("docv", version)
+		return
+	}
 
 	if flag.NArg() > 1 {
 		fmt.Println("Uso: docv [opciones] [nombre-del-doc]")
@@ -80,7 +45,7 @@ func main() {
 	dir, startPath := docRoot, "/"
 	var handler http.Handler
 	if flag.NArg() == 0 {
-		handler = catalog(root.FS())
+		handler = web.Catalog(root.FS())
 	} else {
 		name := flag.Arg(0)
 		if !filepath.IsLocal(name) {
@@ -92,11 +57,11 @@ func main() {
 		}
 		defer pkg.Close()
 		dir = filepath.Join(docRoot, name)
-		startPath, err = documentPath(pkg.FS())
+		startPath, err = docs.StartPath(pkg.FS())
 		if err != nil {
 			log.Fatal(err)
 		}
-		handler = reader(pkg.FS(), filepath.Clean(name))
+		handler = web.Reader(pkg.FS(), filepath.Clean(name))
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", *port))

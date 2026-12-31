@@ -1,8 +1,6 @@
-package main
+package web
 
 import (
-	"embed"
-	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
@@ -10,19 +8,16 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"github.com/trobukan/docv/internal/docs"
 )
-
-//go:embed catalog.html catalog.css catalog.js reader.html reader.css reader.js jetbrains-mono.woff2 OFL.txt
-var assets embed.FS
-
-var page = template.Must(template.ParseFS(assets, "catalog.html"))
 
 type document struct {
 	Name, URL, Format string
 }
 
-func documents(docs fs.FS) ([]document, error) {
-	entries, err := fs.ReadDir(docs, ".")
+func documents(root fs.FS) ([]document, error) {
+	entries, err := fs.ReadDir(root, ".")
 	if err != nil {
 		return nil, err
 	}
@@ -32,17 +27,17 @@ func documents(docs fs.FS) ([]document, error) {
 			if entry.Type()&fs.ModeSymlink == 0 {
 				continue
 			}
-			info, err := fs.Stat(docs, entry.Name())
+			info, err := fs.Stat(root, entry.Name())
 			if err != nil || !info.IsDir() {
 				continue
 			}
 		}
 		name := entry.Name()
-		pkg, err := fs.Sub(docs, name)
+		pkg, err := fs.Sub(root, name)
 		if err != nil {
 			continue
 		}
-		start, err := documentPath(pkg)
+		start, err := docs.StartPath(pkg)
 		if err != nil {
 			continue
 		}
@@ -68,20 +63,21 @@ func documents(docs fs.FS) ([]document, error) {
 	return list, nil
 }
 
-func catalog(docs fs.FS) http.Handler {
+// Catalog sirve el catálogo y los documentos de todos los paquetes.
+func Catalog(root fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		list, err := documents(docs)
+		list, err := documents(root)
 		if err != nil {
 			http.Error(w, "No se pudo leer el catálogo", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'")
-		if err := page.Execute(w, list); err != nil {
+		if err := catalogPage.Execute(w, list); err != nil {
 			log.Printf("No se pudo mostrar el catálogo: %v", err)
 		}
 	})
-	mux.Handle("GET /assets/", http.StripPrefix("/assets", http.FileServerFS(assets)))
-	mux.Handle("GET /docs/", http.StripPrefix("/docs", reader(docs, "")))
+	mux.Handle("GET /assets/", staticFiles("/assets"))
+	mux.Handle("GET /docs/", http.StripPrefix("/docs", Reader(root, "")))
 	return mux
 }
