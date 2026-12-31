@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>docv · documentación local</title>
+	<link rel="stylesheet" href="/assets/catalog.css">
+	<script defer src="/assets/catalog.js"></script>
+</head>
+<body>
+	<header>
+		<a class="brand" href="#top" title="Volver al inicio" aria-label="docv · volver al inicio">docv</a>
+		<nav aria-label="Catálogo">
+			<button data-view="all" aria-pressed="true">todos</button>
+			<button data-view="favorites" aria-pressed="false">favoritos</button>
+			<button data-view="recent" aria-pressed="false">recientes</button>
+			<button id="theme" aria-label="Cambiar tema" title="Cambiar tema">☼</button>
+		</nav>
+	</header>
+	<main>
+		<span class="path">/usr/share/doc</span>
+		<h1>docv</h1>
+		<label>
+			<span aria-hidden="true">&gt;</span>
+			<input type="search" placeholder="buscar paquete..." aria-label="Buscar paquete" autocomplete="off">
+			<kbd>/</kbd>
+		</label>
+		<p aria-live="polite">// <span id="count">{{len .}} paquetes</span></p>
+		<ul>
+			{{range .}}
+			<li>
+				<a href="{{.URL}}"><span>{{.Name}}</span><small>{{.Format}}</small></a>
+				<button aria-label="Favorito: {{.Name}}" aria-pressed="false">☆</button>
+			</li>
+			{{end}}
+		</ul>
+		<p id="empty" {{if .}}hidden{{end}}>sin resultados</p>
+	</main>
+</body>
+</html>

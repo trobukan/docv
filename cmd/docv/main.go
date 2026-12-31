@@ -65,29 +65,38 @@ func main() {
 	noBrowser := flag.Bool("no-browser", false, "No abrir el navegador automáticamente")
 	flag.Parse()
 
-	if flag.NArg() != 1 {
-		fmt.Println("Uso: docv [opciones] <nombre-del-doc>")
+	if flag.NArg() > 1 {
+		fmt.Println("Uso: docv [opciones] [nombre-del-doc]")
 		fmt.Println("Ejemplo: docv -port=9090 flatpak")
 		os.Exit(2)
 	}
 
-	name := flag.Arg(0)
-	if !filepath.IsLocal(name) {
-		log.Fatalf("Nombre no válido: %q", name)
-	}
-
-	dir := filepath.Join(docRoot, name)
-	info, err := os.Stat(dir)
+	root, err := os.OpenRoot(docRoot)
 	if err != nil {
 		log.Fatalf("No se pudo abrir la documentación: %v", err)
 	}
-	if !info.IsDir() {
-		log.Fatalf("%s no es un directorio", dir)
-	}
+	defer root.Close()
 
-	startPath, err := documentPath(os.DirFS(dir))
-	if err != nil {
-		log.Fatal(err)
+	dir, startPath := docRoot, "/"
+	var handler http.Handler
+	if flag.NArg() == 0 {
+		handler = catalog(root.FS())
+	} else {
+		name := flag.Arg(0)
+		if !filepath.IsLocal(name) {
+			log.Fatalf("Nombre no válido: %q", name)
+		}
+		pkg, err := root.OpenRoot(name)
+		if err != nil {
+			log.Fatalf("No se pudo abrir la documentación: %v", err)
+		}
+		defer pkg.Close()
+		dir = filepath.Join(docRoot, name)
+		startPath, err = documentPath(pkg.FS())
+		if err != nil {
+			log.Fatal(err)
+		}
+		handler = http.FileServerFS(pkg.FS())
 	}
 
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", *port))
@@ -104,5 +113,5 @@ func main() {
 		}
 	}
 
-	log.Fatal(http.Serve(ln, http.FileServer(http.Dir(dir))))
+	log.Fatal(http.Serve(ln, handler))
 }

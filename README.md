@@ -3,7 +3,7 @@
 `docv` es una herramienta de línea de comandos escrita en **Go** para leer en el navegador la documentación local de `/usr/share/doc`, mediante un servidor HTTP local.
 
 ## Requisitos
-- Go 1.22 o superior
+- Go 1.27.3 o superior
 - Linux con `/usr/share/doc`
 - `xdg-utils` (opcional, para abrir el navegador automáticamente)
 
@@ -16,7 +16,8 @@ go build -o docv ./cmd/docv
 
 ## Uso
 ```bash
-./docv [opciones] <nombre-del-doc>
+./docv [opciones] [nombre-del-doc]
+./docv
 ./docv flatpak
 ./docv -port=9090 -no-browser flatpak
 ```
@@ -27,6 +28,18 @@ go build -o docv ./cmd/docv
 | `-no-browser` | No abre el navegador | `false` |
 
 Para detener el servidor, presiona `Ctrl+C`.
+
+## Catálogo
+Sin argumentos, `docv` abre el catálogo de `/usr/share/doc`. Pulsa `/` para
+buscar por nombre y `Enter` para abrir el primer resultado. La navegación y
+el buscador siguen visibles al desplazarte. Pulsa `docv` para volver al inicio
+sin perder la búsqueda. Usa la estrella
+para guardar favoritos y el botón del sol o la luna para cambiar el tema.
+El navegador guarda el tema, los favoritos y los últimos 20 paquetes abiertos
+en el almacenamiento local de cada puerto.
+
+Los recursos se incluyen en el binario, incluida la tipografía
+[JetBrains Mono](cmd/docv/OFL.txt). El catálogo funciona sin conexión.
 
 ## Selección del documento
 `docv` abre el primer documento disponible en este orden:
