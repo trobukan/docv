@@ -18,4 +18,23 @@ article :is(td,th) { border: 1px solid var(--line); padding: 6px 12px; }
 article hr { border: none; border-top: 1px solid var(--line); }
 article code { font-family: inherit; background: var(--line); }
 article pre { padding: 16px; background: var(--line); overflow: auto; font: inherit; font-size: 14px; }
+article pre {
+	--keyword: #c4afff;
+	--string: #a8d9a4;
+	--number: #efb889;
+	--name: #96caff;
+	--comment: #a6a6a1;
+}
+.light article pre {
+	--keyword: #643692;
+	--string: #246335;
+	--number: #8f400e;
+	--name: #18538c;
+	--comment: #565651;
+}
+pre code :is([class^="k"], .o, .ow) { color: var(--keyword); }
+pre code [class^="s"] { color: var(--string); }
+pre code [class^="m"] { color: var(--number); }
+pre code :is(.nf, .nb, .nc, .nt, .na, .nv) { color: var(--name); }
+pre code :is(.c, .c1, .cm, .ch, .cs, .cp, .cpf) { color: var(--comment); }
 .copy { display: block; margin: 0 0 -1.2em auto; color: var(--accent); font-size: 13px; }
