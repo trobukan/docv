@@ -14,6 +14,16 @@ make
 go build -o docv ./cmd/docv
 ```
 
+`make` solo compila. Usa `make run` para abrir el catálogo o
+`make run ARGS="-no-browser btop"` para pasar opciones y un paquete.
+`make check` ejecuta `go vet`, las pruebas con `-race` y la compilación.
+La detección de carreras requiere cgo y un compilador de C compatible.
+
+Con `make install` se instala el binario en `~/.local/bin` sin usar `sudo`.
+Puedes cambiar el destino con `PREFIX` o preparar un paquete con
+`make install PREFIX=/usr DESTDIR="$PWD/pkg"`. Consulta `make help`
+para ver todos los comandos.
+
 ## Uso
 ```bash
 ./docv [opciones] [nombre-del-doc]
@@ -51,8 +61,14 @@ Los recursos se incluyen en el binario, incluida la tipografía
 5. `README.md`, `README.txt` y por último `README`.
 
 Si ninguno coincide, se muestra el listado del directorio. Con `-no-browser`
-se imprime la misma URL que se abriría en el navegador. Los archivos Markdown
-se sirven sin convertirlos a HTML.
+se imprime la misma URL que se abriría en el navegador.
+
+## Lector de Markdown
+El catálogo y el acceso directo por paquete muestran los archivos `.md` y
+`.markdown` de hasta 8 MiB con Goldmark. El lector ofrece tablas, un índice
+desplegable cuando hay varios títulos y un botón para copiar bloques de código.
+Conserva los enlaces relativos y las imágenes locales. Por seguridad y para
+funcionar sin conexión, omite el HTML crudo y bloquea las imágenes externas.
 
 ## Seguridad
 El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{.Name}} · docv</title>
+	{{$assets := "/-docv"}}{{if .Catalog}}{{$assets = "/assets"}}{{end}}
+	<link rel="stylesheet" href="{{$assets}}/catalog.css">
+	<link rel="stylesheet" href="{{$assets}}/reader.css">
+	<script defer src="{{$assets}}/reader.js"></script>
+</head>
+<body>
+	<header>
+		<a class="brand" href="#top" title="Volver al inicio">docv</a>
+		<nav>
+			{{if .Catalog}}<a href="/">← catálogo</a>{{end}}
+			<a href="./">archivos</a>
+			<button id="theme" aria-label="Cambiar tema">☼</button>
+		</nav>
+	</header>
+	<main>
+		<div class="path">{{.Name}}</div>
+		<details hidden>
+			<summary>índice</summary>
+			<div id="toc"></div>
+		</details>
+		<article>{{.Content}}</article>
+	</main>
+</body>
+</html>

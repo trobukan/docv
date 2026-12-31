@@ -2,7 +2,7 @@
 	font-family: 'JetBrains Mono';
 	font-weight: 400 800;
 	font-display: swap;
-	src: url('/assets/jetbrains-mono.woff2') format('woff2');
+	src: url('jetbrains-mono.woff2') format('woff2');
 }
 
 :root {
