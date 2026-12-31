@@ -51,8 +51,14 @@ Los recursos se incluyen en el binario, incluida la tipografía
 5. `README.md`, `README.txt` y por último `README`.
 
 Si ninguno coincide, se muestra el listado del directorio. Con `-no-browser`
-se imprime la misma URL que se abriría en el navegador. Los archivos Markdown
-se sirven sin convertirlos a HTML.
+se imprime la misma URL que se abriría en el navegador.
+
+## Lector de Markdown
+El catálogo y el acceso directo por paquete muestran los archivos `.md` y
+`.markdown` de hasta 8 MiB con Goldmark. El lector ofrece tablas, un índice
+desplegable cuando hay varios títulos y un botón para copiar bloques de código.
+Conserva los enlaces relativos y las imágenes locales. Por seguridad y para
+funcionar sin conexión, omite el HTML crudo y bloquea las imágenes externas.
 
 ## Seguridad
 El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.

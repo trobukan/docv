@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-//go:embed catalog.html catalog.css catalog.js jetbrains-mono.woff2 OFL.txt
+//go:embed catalog.html catalog.css catalog.js reader.html reader.css reader.js jetbrains-mono.woff2 OFL.txt
 var assets embed.FS
 
 var page = template.Must(template.ParseFS(assets, "catalog.html"))
@@ -82,11 +82,6 @@ func catalog(docs fs.FS) http.Handler {
 		}
 	})
 	mux.Handle("GET /assets/", http.StripPrefix("/assets", http.FileServerFS(assets)))
-	files := http.StripPrefix("/docs", http.FileServerFS(docs))
-	mux.HandleFunc("GET /docs/", func(w http.ResponseWriter, r *http.Request) {
-		// Aislar los documentos del almacenamiento local del catálogo.
-		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts allow-popups")
-		files.ServeHTTP(w, r)
-	})
+	mux.Handle("GET /docs/", http.StripPrefix("/docs", reader(docs, true)))
 	return mux
 }
