@@ -67,6 +67,9 @@ se imprime la misma URL que se abriría en el navegador.
 El catálogo y el acceso directo por paquete muestran los archivos `.md` y
 `.markdown` de hasta 8 MiB con Goldmark. El lector ofrece tablas, un índice
 desplegable cuando hay varios títulos y un botón para copiar bloques de código.
+Chroma resalta los bloques con lenguaje reconocido sin conexión, en ambos temas.
+Los bloques sin lenguaje, con lenguaje desconocido o de más de 64 KiB
+se muestran como texto plano.
 Conserva los enlaces relativos y las imágenes locales. Por seguridad y para
 funcionar sin conexión, omite el HTML crudo y bloquea las imágenes externas.
 
