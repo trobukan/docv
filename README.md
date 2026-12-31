@@ -28,5 +28,18 @@ go build -o docv ./cmd/docv
 
 Para detener el servidor, presiona `Ctrl+C`.
 
+## Selección del documento
+`docv` abre el primer documento disponible en este orden:
+
+1. `index.html` en la raíz del paquete.
+2. `html/index.html` y luego `docs/index.html`.
+3. `readme.html`.
+4. El único archivo `.html` de la raíz, si hay exactamente uno.
+5. `README.md`, `README.txt` y por último `README`.
+
+Si ninguno coincide, se muestra el listado del directorio. Con `-no-browser`
+se imprime la misma URL que se abriría en el navegador. Los archivos Markdown
+se sirven sin convertirlos a HTML.
+
 ## Seguridad
 El servidor escucha solo en `127.0.0.1` y rechaza rutas que salgan de `/usr/share/doc`.

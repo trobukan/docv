@@ -3,15 +3,62 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"strings"
 )
 
 const docRoot = "/usr/share/doc"
+
+func documentPath(docs fs.FS) (string, error) {
+	entries, err := fs.ReadDir(docs, ".")
+	if err != nil {
+		return "", fmt.Errorf("listar documentación: %w", err)
+	}
+	files := make(map[string]string)
+	var html []string
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		name := entry.Name()
+		files[strings.ToLower(name)] = name
+		if strings.EqualFold(path.Ext(name), ".html") {
+			html = append(html, name)
+		}
+	}
+	// FileServer sirve index.html desde la URL del directorio.
+	if name := files["index.html"]; name == "index.html" {
+		return "/", nil
+	} else if name != "" {
+		return "/" + name, nil
+	}
+	for _, prefix := range []string{"html/", "docs/"} {
+		info, err := fs.Stat(docs, prefix+"index.html")
+		if err == nil && info.Mode().IsRegular() {
+			return "/" + prefix, nil
+		}
+	}
+	if name := files["readme.html"]; name != "" {
+		return "/" + name, nil
+	}
+	if len(html) == 1 {
+		return "/" + html[0], nil
+	}
+	for _, key := range []string{"readme.md", "readme.txt", "readme"} {
+		if name := files[key]; name != "" {
+			return "/" + name, nil
+		}
+	}
+	return "/", nil
+}
 
 func main() {
 	port := flag.String("port", "8080", "Puerto del servidor HTTP")
@@ -38,16 +85,21 @@ func main() {
 		log.Fatalf("%s no es un directorio", dir)
 	}
 
+	startPath, err := documentPath(os.DirFS(dir))
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", *port))
 	if err != nil {
 		log.Fatalf("No se pudo usar el puerto %s: %v", *port, err)
 	}
 
-	url := "http://" + ln.Addr().String()
-	fmt.Printf("docv sirviendo %s\nAccede en %s\n", dir, url)
+	startURL := url.URL{Scheme: "http", Host: ln.Addr().String(), Path: startPath}
+	fmt.Printf("docv sirviendo %s\nAccede en %s\n", dir, startURL.String())
 
 	if !*noBrowser {
-		if err := exec.Command("xdg-open", url).Start(); err != nil {
+		if err := exec.Command("xdg-open", startURL.String()).Start(); err != nil {
 			log.Printf("No se pudo abrir el navegador: %v", err)
 		}
 	}
