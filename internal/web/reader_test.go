@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/base64"
 	"io"
 	"io/fs"
 	"net/http"
@@ -347,6 +348,69 @@ func TestGzipReaderSizeLimit(t *testing.T) {
 			t.Errorf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
 		}
 	}
+}
+
+func TestBzip2Reader(t *testing.T) {
+	// bzip2 solo ofrece un lector en la biblioteca estándar.
+	text := decodeBzip2Fixture(t, "QlpoOTFBWSZTWd494FQAAADflAAwQACgBQAEBAAiZpRAACAIACAAIiNAZNDTEKBpoZGTEmFzGvcoHKmBEquy9TXkXE2cYj4u5IpwoSG8e8Co")
+	markdown := decodeBzip2Fixture(t, "QlpoOTFBWSZTWeRzZoQAAAHfgAAQSGEQADaCFBoiIIZAIAAxQADQMmQU0AAyaDQYNecrZClRKw4Mh5zaJ5PfF3JFOFCQ5HNmhA==")
+	html := decodeBzip2Fixture(t, "QlpoOTFBWSZTWTemR+MAAAKfgEAAoAUARgQADGLQACAAMUNNMABEGjTZRibUpDMl3AfxEUpmdV8XckU4UJA3pkfj")
+	man := decodeBzip2Fixture(t, "QlpoOTFBWSZTWT/j9nEAAARfgAAQQAEgACZDjAAsI9AAIAAiJoMhk0GgUaMgaNMjSTmlgcgNRVWZkqZsAx4/o653pe+LuSKcKEgf8fs4gA==")
+	// El primer flujo se expande a 8 MiB (termina en Z); el segundo añade un byte.
+	exact := decodeBzip2Fixture(t, "QlpoOTFBWSZTWWQaRBsAQECDgIAQIAAACAAIIAAwzTQKkyXAIAuIBAHi7kinChIMg0iDYA==")
+	extra := decodeBzip2Fixture(t, "QlpoOTFBWSZTWXdLsBQAAAAAgABAIAAhGEaC7kinChIO6XYCgA==")
+	handler := Catalog(fstest.MapFS{
+		"pkg/README.BZ2":        {Data: text},
+		"pkg/guide.md.bz2":      {Data: markdown},
+		"pkg/page.html.bz2":     {Data: html},
+		"pkg/demo.1.bz2":        {Data: man},
+		"pkg/invalid.txt.bz2":   {Data: []byte("sin cabecera bzip2")},
+		"pkg/truncated.txt.bz2": {Data: text[:len(text)-4]},
+		"pkg/exact.txt.bz2":     {Data: exact},
+		"pkg/over.txt.bz2":      {Data: append(bytes.Clone(exact), extra...)},
+		"pkg/archive.tar.bz2":   {Data: text},
+	})
+	for _, tc := range []struct {
+		path   string
+		status int
+		want   string
+		raw    bool
+	}{
+		{"?files", http.StatusOK, `href="./README.BZ2"`, false},
+		{"README.BZ2", http.StatusOK, "\n\tLéeme\n  &lt;h1&gt;Texto literal&lt;/h1&gt;\n</pre>", false},
+		{"guide.md.bz2", http.StatusOK, `<a href="README.BZ2">Texto</a>`, false},
+		{"page.html.bz2", http.StatusOK, `src="?decompressed=1&amp;docv-position=0"`, false},
+		{"page.html.bz2?decompressed=1", http.StatusOK, "<h1>HTML comprimido</h1>", false},
+		{"demo.1.bz2", http.StatusOK, "<h1>DEMO(1)</h1>", false},
+		{"invalid.txt.bz2", http.StatusUnprocessableEntity, "No se pudo descomprimir el archivo bzip2", false},
+		{"truncated.txt.bz2", http.StatusUnprocessableEntity, "No se pudo descomprimir el archivo bzip2", false},
+		{"exact.txt.bz2", http.StatusOK, "Z</pre>", false},
+		{"over.txt.bz2", http.StatusRequestEntityTooLarge, "supera los 8 MiB", false},
+		{"README.BZ2?raw=1", http.StatusOK, "", true},
+		{"archive.tar.bz2", http.StatusOK, "", true},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/docs/pkg/"+tc.path, nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+				t.Fatalf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
+			}
+			if tc.raw && !bytes.Equal(w.Body.Bytes(), text) {
+				t.Errorf("GET %s: el archivo original cambió", req.URL)
+			}
+		})
+	}
+}
+
+func decodeBzip2Fixture(t *testing.T, encoded string) []byte {
+	t.Helper()
+	source, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return source
 }
 
 func TestHTMLReadingPosition(t *testing.T) {
