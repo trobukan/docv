@@ -1,6 +1,9 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -254,4 +257,105 @@ func TestPlainTextReaderSizeLimit(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGzipReader(t *testing.T) {
+	text := gzipData(t, "\n\tLéeme\n  <h1>Texto literal</h1>\n")
+	page := "<h1>Página comprimida</h1>"
+	badChecksum := bytes.Clone(text)
+	badChecksum[len(badChecksum)-8] ^= 1
+	docs := fstest.MapFS{
+		"pkg/README.GZ":        {Data: text},
+		"pkg/guide.md.gz":      {Data: gzipData(t, "# Guía\n\n[README](README.GZ)")},
+		"pkg/page.htm.gz":      {Data: gzipData(t, page)},
+		"pkg/invalid.txt.gz":   {Data: []byte("sin cabecera gzip")},
+		"pkg/truncated.txt.gz": {Data: text[:len(text)-4]},
+		"pkg/checksum.txt.gz":  {Data: badChecksum},
+		"pkg/archive.tar.gz":   {Data: text},
+	}
+	for _, mode := range []struct {
+		name    string
+		handler http.Handler
+		prefix  string
+	}{
+		{"catálogo", Catalog(docs), "/docs"},
+		{"directo", Reader(docs, "local"), ""},
+	} {
+		for _, tc := range []struct {
+			path         string
+			accept, dest string
+			status       int
+			want         string
+			raw          bool
+		}{
+			{"?files", "text/html", "", 200, `href="./README.GZ"`, false},
+			{"README.GZ", "text/html", "document", 200, "\n\tLéeme\n  &lt;h1&gt;Texto literal&lt;/h1&gt;\n</pre>", false},
+			{"guide.md.gz", "text/html", "document", 200, `>Guía</h1>`, false},
+			{"page.htm.gz", "text/html", "document", 200, `src="?decompressed=1"`, false},
+			{"page.htm.gz?decompressed=1", "text/html", "iframe", 200, page, false},
+			{"invalid.txt.gz", "text/html", "document", 422, "No se pudo descomprimir", false},
+			{"truncated.txt.gz", "text/html", "document", 422, "No se pudo descomprimir", false},
+			{"checksum.txt.gz", "text/html", "document", 422, "No se pudo descomprimir", false},
+			{"archive.tar.gz", "text/html", "document", 200, "", true},
+			{"README.GZ?raw=1", "text/html", "document", 200, "", true},
+			{"README.GZ", "*/*", "", 200, "", true},
+		} {
+			t.Run(mode.name+"/"+tc.path+"/"+tc.dest, func(t *testing.T) {
+				req := httptest.NewRequest("GET", mode.prefix+"/pkg/"+tc.path, nil)
+				req.Header.Set("Accept", tc.accept)
+				req.Header.Set("Sec-Fetch-Dest", tc.dest)
+				w := httptest.NewRecorder()
+				mode.handler.ServeHTTP(w, req)
+				if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+					t.Fatalf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
+				}
+				if tc.raw && !bytes.Equal(w.Body.Bytes(), text) {
+					t.Errorf("GET %s: el archivo original cambió", req.URL)
+				}
+				if tc.dest == "iframe" && (!strings.HasPrefix(w.Header().Get("Content-Security-Policy"), "sandbox ") || w.Body.String() != page) {
+					t.Errorf("GET %s: HTML descomprimido modificado o sin aislamiento", req.URL)
+				}
+			})
+		}
+	}
+}
+
+func TestGzipReaderSizeLimit(t *testing.T) {
+	const limit = 8 << 20
+	exact := gzipData(t, strings.Repeat("a", limit-1)+"Z")
+	// El límite también se aplica al concatenar miembros gzip.
+	over := append(bytes.Clone(exact), gzipData(t, "x")...)
+	handler := Reader(fstest.MapFS{
+		"exact.txt.gz": {Data: exact},
+		"over.txt.gz":  {Data: over},
+	}, "local")
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   string
+	}{
+		{"exact.txt.gz", http.StatusOK, "Z</pre>"},
+		{"over.txt.gz", http.StatusRequestEntityTooLarge, "supera los 8 MiB"},
+	} {
+		req := httptest.NewRequest("GET", "/"+tc.name, nil)
+		req.Header.Set("Accept", "text/html")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
+		}
+	}
+}
+
+func gzipData(t *testing.T, source string) []byte {
+	t.Helper()
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := io.WriteString(writer, source); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return compressed.Bytes()
 }

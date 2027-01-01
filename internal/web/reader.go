@@ -1,6 +1,7 @@
 package web
 
 import (
+	"compress/gzip"
 	"html/template"
 	"io"
 	"io/fs"
@@ -29,6 +30,8 @@ type fileLink struct {
 	Name, URL string
 }
 
+const documentSandbox = "sandbox allow-scripts allow-popups"
+
 // Reader sirve un paquete o, si pkg está vacío, lo obtiene de la ruta.
 func Reader(docs fs.FS, pkg string) http.Handler {
 	files := http.FileServerFS(docs)
@@ -43,12 +46,11 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Vary", "Accept, Sec-Fetch-Dest")
 		query := r.URL.Query()
-		// El marco y sus recursos reciben el contenido original, siempre aislado.
 		serveFile := func() {
-			w.Header().Set("Content-Security-Policy", "sandbox allow-scripts allow-popups")
+			w.Header().Set("Content-Security-Policy", documentSandbox)
 			files.ServeHTTP(w, r)
 		}
-		if query.Has("raw") || r.Header.Get("Sec-Fetch-Dest") == "iframe" {
+		if query.Has("raw") {
 			serveFile()
 			return
 		}
@@ -58,7 +60,8 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			data.Package, data.Name, _ = strings.Cut(name, "/")
 		}
 		browser := strings.Contains(r.Header.Get("Accept"), "text/html")
-		if strings.HasSuffix(r.URL.Path, "/") && (browser || query.Has("files")) {
+		iframe := r.Header.Get("Sec-Fetch-Dest") == "iframe"
+		if !iframe && strings.HasSuffix(r.URL.Path, "/") && (browser || query.Has("files")) {
 			index := name + "index.html"
 			if info, err := fs.Stat(docs, index); query.Has("files") || err != nil || !info.Mode().IsRegular() {
 				renderListing(w, docs, path.Clean(name), data)
@@ -67,10 +70,16 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			name = index
 			data.Name += "index.html"
 		}
-		ext := strings.ToLower(path.Ext(name))
-		isMarkdown := ext == ".md" || ext == ".markdown"
-		isText := browser && isPlainTextName(name, ext)
-		if !isMarkdown && !isText && !(browser && (ext == ".html" || ext == ".htm")) {
+		ext := path.Ext(name)
+		compressed := strings.EqualFold(ext, ".gz")
+		innerName := name
+		if compressed {
+			innerName = strings.TrimSuffix(name, ext)
+		}
+		format := documentFormat(innerName)
+		preview := browser || (!compressed && format == "markdown")
+		decompressedHTML := compressed && format == "html" && query.Has("decompressed")
+		if !decompressedHTML && (iframe || format == "" || !preview) {
 			serveFile()
 			return
 		}
@@ -78,26 +87,35 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			serveFile()
 			return
 		}
-		if isMarkdown || isText {
-			renderDocument(w, docs, name, data, isMarkdown)
+		if format != "html" || decompressedHTML {
+			renderDocument(w, docs, name, data, format, compressed)
 			return
 		}
-		query.Set("raw", "1")
+		if compressed {
+			query.Set("decompressed", "1")
+		} else {
+			query.Set("raw", "1")
+		}
 		data.Frame = "?" + query.Encode()
 		renderArticle(w, data)
 	})
 	return mux
 }
 
-func isPlainTextName(name, ext string) bool {
-	if ext == ".txt" {
-		return true
+func documentFormat(name string) string {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".md", ".markdown":
+		return "markdown"
+	case ".html", ".htm":
+		return "html"
+	case ".txt":
+		return "text"
 	}
 	switch strings.ToLower(path.Base(name)) {
 	case "readme", "license", "licence", "copying", "authors", "changelog", "install", "news", "notice":
-		return true
+		return "text"
 	}
-	return false
+	return ""
 }
 
 func renderListing(w http.ResponseWriter, docs fs.FS, dir string, data article) {
@@ -153,30 +171,54 @@ func renderArticle(w http.ResponseWriter, data article) {
 	}
 }
 
-func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, isMarkdown bool) {
+func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format string, compressed bool) {
 	file, err := docs.Open(name)
 	if err != nil {
 		http.Error(w, "No se pudo abrir el documento", http.StatusForbidden)
 		return
 	}
 	defer file.Close()
+
+	var reader io.Reader = file
+	if compressed {
+		decoded, err := gzip.NewReader(file)
+		if err != nil {
+			http.Error(w, "No se pudo descomprimir el archivo gzip", http.StatusUnprocessableEntity)
+			return
+		}
+		defer decoded.Close()
+		reader = decoded
+	}
+
 	const limit = 8 << 20
-	source, err := io.ReadAll(io.LimitReader(file, limit+1))
+	source, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {
-		http.Error(w, "No se pudo leer el documento", http.StatusInternalServerError)
+		if compressed {
+			http.Error(w, "No se pudo descomprimir el archivo gzip", http.StatusUnprocessableEntity)
+		} else {
+			http.Error(w, "No se pudo leer el documento", http.StatusInternalServerError)
+		}
 		return
 	}
 	if len(source) > limit {
 		http.Error(w, "El documento supera los 8 MiB", http.StatusRequestEntityTooLarge)
 		return
 	}
-	if isMarkdown {
+	switch format {
+	case "html":
+		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("Content-Security-Policy", documentSandbox)
+		if _, err := w.Write(source); err != nil {
+			log.Printf("No se pudo enviar el documento: %v", err)
+		}
+		return
+	case "markdown":
 		data.Content, err = markdown.Render(source)
 		if err != nil {
 			http.Error(w, "No se pudo convertir el documento", http.StatusInternalServerError)
 			return
 		}
-	} else {
+	case "text":
 		text := string(source)
 		binary := !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
 			return unicode.IsControl(r) && !strings.ContainsRune("\t\n\r\f", r)
