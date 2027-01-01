@@ -30,3 +30,25 @@ jobs:
         run: make check
       - name: Verificar dependencias
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  links:
+    name: Verificar enlaces del README
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Comprobar enlaces con Linkcheck v0.1.0
+        shell: bash
+        run: |
+          cd "$(mktemp -d "$RUNNER_TEMP/linkcheck.XXXXXX")"
+          archive=linkcheck_0.1.0_linux_amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 2 --max-time 30 \
+            --output "$archive" "https://github.com/trobukan/linkcheck/releases/download/v0.1.0/$archive"
+          printf '%s  %s\n' '0e16bfdf7f051cdb4ec4ae99c99542182beba1a2231fb1d8288d06e001339d23' "$archive" \
+            | sha256sum --check --strict
+          tar -xzf "$archive" linkcheck
+
+          printf '%s\n' \
+            'https://github.com/trobukan/docv/releases' \
+            'https://github.com/trobukan/docv/milestone/1' > urls.txt
+          ./linkcheck --concurrency 2 --timeout 15s urls.txt
