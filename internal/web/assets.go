@@ -10,6 +10,9 @@ import (
 //go:embed templates/*.html static/*
 var resources embed.FS
 
+//go:embed frame-position.js
+var framePositionScript []byte
+
 var catalogPage = template.Must(template.ParseFS(resources, "templates/catalog.html"))
 var readerPage = template.Must(template.ParseFS(resources, "templates/reader.html"))
 

@@ -9,7 +9,7 @@
 	<link rel="stylesheet" href="{{$assets}}/reader.css">
 	<script defer src="{{$assets}}/reader.js"></script>
 </head>
-<body {{if .Frame}}class="framed"{{end}}>
+<body {{if .Frame}}class="framed"{{end}}{{if not .Listing}} data-package="{{.Package}}" data-document="{{.Name}}"{{end}}>
 	<header>
 		<a class="brand" href="#top" title="Volver al inicio">docv</a>
 		<nav>
@@ -30,7 +30,8 @@
 			{{- end -}}
 		</nav>
 		{{if .Frame}}
-		<iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" src="{{.Frame}}"></iframe>
+		<iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" data-src="{{.Frame}}"></iframe>
+		<noscript><iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" src="{{.Frame}}"></iframe></noscript>
 		{{else if .Listing}}
 		<ul>
 			{{range .Entries}}<li><a href="{{.URL}}">{{.Name}}</a></li>

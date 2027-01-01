@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"compress/gzip"
 	"html/template"
 	"io"
@@ -79,7 +80,8 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 		format := documentFormat(innerName)
 		preview := browser || (!compressed && format == "markdown")
 		decompressedHTML := compressed && format == "html" && query.Has("decompressed")
-		if !decompressedHTML && (iframe || format == "" || !preview) {
+		htmlPosition := format == "html" && query.Has("docv-position")
+		if !decompressedHTML && !htmlPosition && (iframe || format == "" || !preview) {
 			serveFile()
 			return
 		}
@@ -87,14 +89,13 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			serveFile()
 			return
 		}
-		if format != "html" || decompressedHTML {
-			renderDocument(w, docs, name, data, format, compressed)
+		if format != "html" || decompressedHTML || htmlPosition {
+			renderDocument(w, docs, name, data, format, compressed, htmlPosition)
 			return
 		}
+		query.Set("docv-position", "0")
 		if compressed {
 			query.Set("decompressed", "1")
-		} else {
-			query.Set("raw", "1")
 		}
 		data.Frame = "?" + query.Encode()
 		renderArticle(w, data)
@@ -171,13 +172,18 @@ func renderArticle(w http.ResponseWriter, data article) {
 	}
 }
 
-func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format string, compressed bool) {
+func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format string, compressed, htmlPosition bool) {
 	file, err := docs.Open(name)
 	if err != nil {
 		http.Error(w, "No se pudo abrir el documento", http.StatusForbidden)
 		return
 	}
 	defer file.Close()
+
+	if format == "html" && !compressed {
+		writeHTML(w, file, "text/html; charset=utf-8", htmlPosition)
+		return
+	}
 
 	var reader io.Reader = file
 	if compressed {
@@ -206,11 +212,7 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 	}
 	switch format {
 	case "html":
-		w.Header().Set("Content-Type", "text/html")
-		w.Header().Set("Content-Security-Policy", documentSandbox)
-		if _, err := w.Write(source); err != nil {
-			log.Printf("No se pudo enviar el documento: %v", err)
-		}
+		writeHTML(w, bytes.NewReader(source), "text/html", htmlPosition)
 		return
 	case "markdown":
 		data.Content, err = markdown.Render(source)
@@ -230,4 +232,15 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 		data.Text = &text
 	}
 	renderArticle(w, data)
+}
+
+func writeHTML(w http.ResponseWriter, source io.Reader, contentType string, position bool) {
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Security-Policy", documentSandbox)
+	if position {
+		source = io.MultiReader(source, strings.NewReader("\n<script>\n"), bytes.NewReader(framePositionScript), strings.NewReader("</script>"))
+	}
+	if _, err := io.Copy(w, source); err != nil {
+		log.Printf("No se pudo enviar el documento: %v", err)
+	}
 }

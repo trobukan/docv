@@ -34,8 +34,10 @@ func TestReaderNavigation(t *testing.T) {
 	} {
 		for _, check := range []struct{ path, want string }{
 			{"", `<iframe sandbox="allow-scripts allow-popups"`},
+			{"", `data-package="pkg #1" data-document="index.html"`},
 			{"?files", `href="./index.html"`},
 			{"sub/guide.md", `href="` + tc.root + `sub/?files">archivos</a>`},
+			{"sub/guide.md", `data-package="pkg #1" data-document="sub/guide.md"`},
 			{"sub/guide.md", `href="` + tc.root + `?files">pkg #1</a> / <a href="` + tc.root + `sub/?files">sub</a> / <span aria-current="page">guide.md</span>`},
 			{"?raw=1", "original"},
 			{"site.css", "body {}"},
@@ -78,7 +80,7 @@ func TestReaderFileBrowser(t *testing.T) {
 		{examples + "?files", []string{`href="./en/?files"`, `href="./empty%20dir/?files"`}},
 		{english + "?files", []string{`href="./guide%20%231.md"`, `href="./page%20%231.htm"`, `href="` + examples + `?files">examples here</a>`}},
 		{english + "guide%20%231.md", []string{`>Guía</h1>`, `href="` + english + `?files">archivos</a>`}},
-		{english + "page%20%231.htm", []string{`src="?raw=1"`, `href="` + english + `?files">archivos</a>`}},
+		{english + "page%20%231.htm", []string{`src="?docv-position=0"`, `href="` + english + `?files">archivos</a>`}},
 		{examples + "empty%20dir/?files", []string{"directorio vacío", `href="` + examples + `?files">examples here</a>`}},
 	} {
 		req := httptest.NewRequest("GET", tc.url, nil)
@@ -291,7 +293,7 @@ func TestGzipReader(t *testing.T) {
 			{"?files", "text/html", "", 200, `href="./README.GZ"`, false},
 			{"README.GZ", "text/html", "document", 200, "\n\tLéeme\n  &lt;h1&gt;Texto literal&lt;/h1&gt;\n</pre>", false},
 			{"guide.md.gz", "text/html", "document", 200, `>Guía</h1>`, false},
-			{"page.htm.gz", "text/html", "document", 200, `src="?decompressed=1"`, false},
+			{"page.htm.gz", "text/html", "document", 200, `src="?decompressed=1&amp;docv-position=0"`, false},
 			{"page.htm.gz?decompressed=1", "text/html", "iframe", 200, page, false},
 			{"invalid.txt.gz", "text/html", "document", 422, "No se pudo descomprimir", false},
 			{"truncated.txt.gz", "text/html", "document", 422, "No se pudo descomprimir", false},
@@ -343,6 +345,39 @@ func TestGzipReaderSizeLimit(t *testing.T) {
 		handler.ServeHTTP(w, req)
 		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
 			t.Errorf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
+		}
+	}
+}
+
+func TestHTMLReadingPosition(t *testing.T) {
+	const html = "<!doctype html><html><body><h1>Página</h1></body></html>"
+	handler := Reader(fstest.MapFS{
+		"index.html":   {Data: []byte(html)},
+		"page.html.gz": {Data: gzipData(t, html)},
+	}, "pkg")
+	for _, tc := range []struct {
+		path     string
+		position bool
+	}{
+		{"/?raw=1", false},
+		{"/index.html?docv-position=950", true},
+		{"/page.html.gz?decompressed=1", false},
+		{"/page.html.gz?decompressed=1&docv-position=950", true},
+	} {
+		req := httptest.NewRequest("GET", tc.path, nil)
+		req.Header.Set("Sec-Fetch-Dest", "iframe")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		body := w.Body.String()
+		if w.Code != http.StatusOK || w.Header().Get("Content-Security-Policy") != documentSandbox {
+			t.Fatalf("GET %s: recibido estado %d, documento sin aislamiento", tc.path, w.Code)
+		}
+		if tc.position {
+			if !strings.HasPrefix(body, html) || !strings.Contains(body, "docv:position") {
+				t.Errorf("GET %s: falta el documento o su script de posición", tc.path)
+			}
+		} else if body != html {
+			t.Errorf("GET %s: cambió el contenido original", tc.path)
 		}
 	}
 }
