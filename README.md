@@ -63,6 +63,8 @@ Available documents vary by distribution. The interface is in Spanish.
   saved in that tab.
 - In Markdown, use the table of contents to jump between headings or copy code
   from a block. Tables, relative links and local images are supported.
+- Open man pages such as `tool.1` or `tool.1.gz` from **archivos** when they
+  are available in the package's documentation directory.
 
 ## How it works
 
@@ -87,8 +89,10 @@ If none match, docv shows a directory listing.
   themes. Blocks over 64 KiB or without a recognized language stay plain text.
 - Local HTML runs in a sandboxed frame. It can execute scripts and request
   external resources. Only open HTML from sources you trust.
-- Dedicated plain text rendering, compressed files, man pages and GNU Info
-  are on the [reading roadmap](https://github.com/trobukan/docv/milestone/1).
+- The man reader supports common `man` and `mdoc` formatting. It ignores
+  roff instructions such as file includes and does not invoke a formatter.
+- Other compression formats and GNU Info are on the
+  [reading roadmap](https://github.com/trobukan/docv/milestone/1).
 
 ## Development
 
@@ -114,6 +118,7 @@ Run `make help` for all targets.
 |---|---|
 | `cmd/docv` | CLI flags and server startup |
 | `internal/docs` | Starting document selection |
+| `internal/manpage` | Man page parsing |
 | `internal/markdown` | Markdown rendering and syntax highlighting |
 | `internal/web` | HTTP routes, catalog, reader, templates and static assets |
 

@@ -359,3 +359,97 @@ func gzipData(t *testing.T, source string) []byte {
 	}
 	return compressed.Bytes()
 }
+
+func TestManReader(t *testing.T) {
+	const traditional = `.\" cabecera
+.TH DOCVDEMO 1
+.SH NAME
+docvdemo \- consultar ejemplos
+.SH OPTIONS
+.TP
+.B \-\-local
+Lee archivos locales.
+.SS "Una opción adicional"
+.IP "\(bu" 4
+Texto de la lista.
+.SH EXAMPLES
+.EX
+docvdemo --local
+  salida <literal>
+.EE
+.so contenido-ajeno.1
+.de OMIT
+.SH "Encabezado de una definición"
+..
+`
+	const bsd = `.Dd January 1, 2027
+.Dt DOCVDEMO 3p
+.Os
+.Sh NAME
+.Nm docvdemo
+.Nd consultar ejemplos
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl o Ar archivo
+Elige una ruta.
+.El
+.Sh EXAMPLES
+.Bd -literal
+docvdemo -o notas
+.Ed
+`
+	docs := fstest.MapFS{
+		"pkg/docvdemo.1":     {Data: []byte(traditional)},
+		"pkg/docvdemo.3p.gz": {Data: gzipData(t, bsd)},
+		"pkg/corrupt.8":      {Data: []byte(".TH INVALID 8\n\x00")},
+		"pkg/alias.1":        {Data: []byte(".so docvdemo.1\n")},
+		"pkg/large.123":      {Data: []byte("otro formato")},
+		"pkg/content-only.5": {Data: []byte("sin cabecera\n")},
+		"pkg/header-only.5":  {Data: []byte(".TH INVALID 5\n")},
+	}
+	handler := Catalog(docs)
+	for _, tc := range []struct {
+		path   string
+		status int
+		want   []string
+	}{
+		{"?files", 200, []string{`href="./docvdemo.1"`, `href="./docvdemo.3p.gz"`}},
+		{"docvdemo.1", 200, []string{
+			"<h1>DOCVDEMO(1)</h1>", ">OPTIONS</h2>", ">Una opción adicional</h3>",
+			"<strong>--local</strong>", "Lee archivos locales.", "<strong>•</strong>",
+			"<pre class=\"plain-text\"><code>docvdemo --local\n  salida &lt;literal&gt;</code></pre>",
+		}},
+		{"docvdemo.3p.gz", 200, []string{
+			"<h1>DOCVDEMO(3p)</h1>", ">OPTIONS</h2>", "<strong>-o archivo</strong>",
+			"docvdemo — consultar ejemplos", "<pre class=\"plain-text\"><code>docvdemo -o notas</code></pre>",
+		}},
+		{"corrupt.8", 422, []string{"No se pudo interpretar la página man"}},
+		{"alias.1", 422, []string{"No se pudo interpretar la página man"}},
+		{"content-only.5", 422, []string{"No se pudo interpretar la página man"}},
+		{"header-only.5", 422, []string{"No se pudo interpretar la página man"}},
+		{"large.123", 200, []string{"otro formato"}},
+		{"docvdemo.1?raw=1", 200, []string{traditional}},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/docs/pkg/"+tc.path, nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			body := w.Body.String()
+			if w.Code != tc.status {
+				t.Fatalf("esperado %d, recibido %d: %s", tc.status, w.Code, body)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("falta %q en %s", want, body)
+				}
+			}
+			if tc.path == "docvdemo.1" && strings.Contains(body, "contenido-ajeno.1") {
+				t.Error("se mostró una solicitud de inclusión")
+			}
+			if tc.path == "docvdemo.1" && strings.Contains(body, "Encabezado de una definición") {
+				t.Error("se mostró el cuerpo de una definición")
+			}
+		})
+	}
+}
