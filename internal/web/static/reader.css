@@ -1,4 +1,5 @@
 main { overflow-wrap: anywhere; }
+.path { display: block; }
 .path a { color: var(--text); }
 .framed { display: flex; flex-direction: column; height: 100dvh; }
 .framed header { margin-top: 0; flex: none; }
