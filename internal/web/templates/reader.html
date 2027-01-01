@@ -19,7 +19,16 @@
 		</nav>
 	</header>
 	<main>
-		<div class="path"><a href="{{.FilesURL}}">{{.Package}}</a> / {{.Name}}</div>
+		<nav class="path" aria-label="Ruta del paquete">
+			{{- range $i, $crumb := .Breadcrumbs -}}
+				{{- if $i}} / {{end -}}
+				{{- if $crumb.URL -}}
+					<a href="{{$crumb.URL}}">{{$crumb.Name}}</a>
+				{{- else -}}
+					<span aria-current="page">{{$crumb.Name}}</span>
+				{{- end -}}
+			{{- end -}}
+		</nav>
 		{{if .Frame}}
 		<iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" src="{{.Frame}}"></iframe>
 		{{else if .Listing}}

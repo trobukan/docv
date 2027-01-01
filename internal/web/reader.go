@@ -16,6 +16,7 @@ import (
 type article struct {
 	Package, Name, FilesURL string
 	Catalog, Listing        bool
+	Breadcrumbs             []fileLink
 	Entries                 []fileLink
 	Frame                   string
 	Content                 template.HTML
@@ -49,10 +50,9 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		data := article{Package: pkg, Name: name, Catalog: pkg == "", FilesURL: "/?files"}
+		data := article{Package: pkg, Name: name, Catalog: pkg == ""}
 		if data.Catalog {
 			data.Package, data.Name, _ = strings.Cut(name, "/")
-			data.FilesURL = "/docs/" + url.PathEscape(data.Package) + "/?files"
 		}
 		browser := strings.Contains(r.Header.Get("Accept"), "text/html")
 		if strings.HasSuffix(r.URL.Path, "/") && (browser || query.Has("files")) {
@@ -95,7 +95,15 @@ func renderListing(w http.ResponseWriter, docs fs.FS, dir string, data article) 
 	for _, entry := range entries {
 		name := entry.Name()
 		link := "./" + url.PathEscape(name)
-		if entry.IsDir() {
+		isDir := entry.IsDir()
+		if entry.Type()&fs.ModeSymlink != 0 {
+			info, err := fs.Stat(docs, path.Join(dir, name))
+			if err != nil {
+				continue
+			}
+			isDir = info.IsDir()
+		}
+		if isDir {
 			name += "/"
 			link += "/?files"
 		}
@@ -105,6 +113,24 @@ func renderListing(w http.ResponseWriter, docs fs.FS, dir string, data article) 
 }
 
 func renderArticle(w http.ResponseWriter, data article) {
+	directory, filename := path.Split(data.Name)
+	link := "/"
+	if data.Catalog {
+		link = "/docs/" + url.PathEscape(data.Package) + "/"
+	}
+	data.Breadcrumbs = append(data.Breadcrumbs, fileLink{data.Package, link + "?files"})
+	for part := range strings.SplitSeq(directory, "/") {
+		if part == "" {
+			continue
+		}
+		link += url.PathEscape(part) + "/"
+		data.Breadcrumbs = append(data.Breadcrumbs, fileLink{part, link + "?files"})
+	}
+	data.FilesURL = link + "?files"
+	if filename != "" {
+		data.Breadcrumbs = append(data.Breadcrumbs, fileLink{Name: filename})
+	}
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'")
 	if err := readerPage.Execute(w, data); err != nil {
