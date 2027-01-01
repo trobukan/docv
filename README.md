@@ -65,6 +65,8 @@ Available documents vary by distribution. The interface is in Spanish.
   from a block. Tables, relative links and local images are supported.
 - Open man pages such as `tool.1` or `tool.1.gz` from **archivos** when they
   are available in the package's documentation directory.
+- Open supported documents ending in `.gz` or `.bz2` from **archivos**
+  without extracting them first. The decompressed size limit is 8 MiB.
 
 ## How it works
 

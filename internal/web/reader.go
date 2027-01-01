@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"compress/bzip2"
 	"compress/gzip"
 	"html/template"
 	"io"
@@ -74,7 +75,14 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			data.Name += "index.html"
 		}
 		ext := path.Ext(name)
-		compressed := strings.EqualFold(ext, ".gz")
+		var compression string
+		switch strings.ToLower(ext) {
+		case ".gz":
+			compression = "gzip"
+		case ".bz2":
+			compression = "bzip2"
+		}
+		compressed := compression != ""
 		innerName := name
 		if compressed {
 			innerName = strings.TrimSuffix(name, ext)
@@ -92,7 +100,7 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			return
 		}
 		if format != "html" || decompressedHTML || htmlPosition {
-			renderDocument(w, docs, name, data, format, compressed, htmlPosition)
+			renderDocument(w, docs, name, data, format, compression, htmlPosition)
 			return
 		}
 		query.Set("docv-position", "0")
@@ -177,7 +185,7 @@ func renderArticle(w http.ResponseWriter, data article) {
 	}
 }
 
-func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format string, compressed, htmlPosition bool) {
+func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format, compression string, htmlPosition bool) {
 	file, err := docs.Open(name)
 	if err != nil {
 		http.Error(w, "No se pudo abrir el documento", http.StatusForbidden)
@@ -185,13 +193,14 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 	}
 	defer file.Close()
 
-	if format == "html" && !compressed {
+	if format == "html" && compression == "" {
 		writeHTML(w, file, "text/html; charset=utf-8", htmlPosition)
 		return
 	}
 
 	var reader io.Reader = file
-	if compressed {
+	switch compression {
+	case "gzip":
 		decoded, err := gzip.NewReader(file)
 		if err != nil {
 			http.Error(w, "No se pudo descomprimir el archivo gzip", http.StatusUnprocessableEntity)
@@ -199,13 +208,15 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 		}
 		defer decoded.Close()
 		reader = decoded
+	case "bzip2":
+		reader = bzip2.NewReader(file)
 	}
 
 	const limit = 8 << 20
 	source, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err != nil {
-		if compressed {
-			http.Error(w, "No se pudo descomprimir el archivo gzip", http.StatusUnprocessableEntity)
+		if compression != "" {
+			http.Error(w, "No se pudo descomprimir el archivo "+compression, http.StatusUnprocessableEntity)
 		} else {
 			http.Error(w, "No se pudo leer el documento", http.StatusInternalServerError)
 		}
