@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/ulikunitz/xz"
 )
 
 func TestReaderNavigation(t *testing.T) {
@@ -411,6 +413,78 @@ func decodeBzip2Fixture(t *testing.T, encoded string) []byte {
 		t.Fatal(err)
 	}
 	return source
+}
+
+func TestXZReader(t *testing.T) {
+	text := xzData(t, "\n\tLéeme\n  <h1>Texto literal</h1>\n")
+	exact := xzData(t, strings.Repeat("a", (8<<20)-1)+"Z")
+	// Generado con xz --lzma2=dict=128MiB.
+	largeDict, err := base64.StdEncoding.DecodeString("/Td6WFoAAATm1rRGBMAXEyEBHgAAAAAAAAAAAKApOc0BABJkaWNjaW9uYXJpbyBncmFuZGUKAABxK6AfK1XmSwABMxPFkVNQH7bzfQEAAAAABFla")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Reader(fstest.MapFS{
+		"README.XZ":         {Data: text},
+		"guide.md.xz":       {Data: xzData(t, "# Guía\n\n[Texto](README.XZ)")},
+		"page.html.xz":      {Data: xzData(t, "<h1>HTML comprimido</h1>")},
+		"demo.1.xz":         {Data: xzData(t, ".TH DEMO 1\n.SH NAME\nManual comprimido\n")},
+		"invalid.txt.xz":    {Data: []byte("sin cabecera XZ")},
+		"truncated.txt.xz":  {Data: text[:len(text)-4]},
+		"dictionary.txt.xz": {Data: largeDict},
+		"exact.txt.xz":      {Data: exact},
+		"over.txt.xz":       {Data: append(bytes.Clone(exact), xzData(t, "x")...)},
+		"archive.tar.xz":    {Data: text},
+	}, "pkg")
+
+	for _, tc := range []struct {
+		path   string
+		status int
+		want   string
+		raw    bool
+	}{
+		{"?files", http.StatusOK, `href="./README.XZ"`, false},
+		{"README.XZ", http.StatusOK, "\n\tLéeme\n  &lt;h1&gt;Texto literal&lt;/h1&gt;\n</pre>", false},
+		{"guide.md.xz", http.StatusOK, `<a href="README.XZ">Texto</a>`, false},
+		{"page.html.xz", http.StatusOK, `src="?decompressed=1&amp;docv-position=0"`, false},
+		{"page.html.xz?decompressed=1", http.StatusOK, "<h1>HTML comprimido</h1>", false},
+		{"demo.1.xz", http.StatusOK, "<h1>DEMO(1)</h1>", false},
+		{"invalid.txt.xz", http.StatusUnprocessableEntity, "No se pudo descomprimir el archivo XZ", false},
+		{"truncated.txt.xz", http.StatusUnprocessableEntity, "No se pudo descomprimir el archivo XZ", false},
+		{"dictionary.txt.xz", http.StatusUnprocessableEntity, "No se pudo descomprimir el archivo XZ", false},
+		{"exact.txt.xz", http.StatusOK, "Z</pre>", false},
+		{"over.txt.xz", http.StatusRequestEntityTooLarge, "supera los 8 MiB", false},
+		{"README.XZ?raw=1", http.StatusOK, "", true},
+		{"archive.tar.xz", http.StatusOK, "", true},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/"+tc.path, nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+				t.Fatalf("GET %s: esperado %d con %q, recibido %d", req.URL, tc.status, tc.want, w.Code)
+			}
+			if tc.raw && !bytes.Equal(w.Body.Bytes(), text) {
+				t.Errorf("GET %s: el archivo original cambió", req.URL)
+			}
+		})
+	}
+}
+
+func xzData(t *testing.T, source string) []byte {
+	t.Helper()
+	var compressed bytes.Buffer
+	writer, err := (xz.WriterConfig{DictCap: 4096}).NewWriter(&compressed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = io.WriteString(writer, source); err != nil {
+		t.Fatal(err)
+	}
+	if err = writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return compressed.Bytes()
 }
 
 func TestHTMLReadingPosition(t *testing.T) {

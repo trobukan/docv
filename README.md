@@ -65,7 +65,7 @@ Available documents vary by distribution. The interface is in Spanish.
   from a block. Tables, relative links and local images are supported.
 - Open man pages such as `tool.1` or `tool.1.gz` from **archivos** when they
   are available in the package's documentation directory.
-- Open supported documents ending in `.gz` or `.bz2` from **archivos**
+- Open supported documents ending in `.gz`, `.bz2` or `.xz` from **archivos**
   without extracting them first. The decompressed size limit is 8 MiB.
 
 ## How it works
@@ -93,7 +93,8 @@ If none match, docv shows a directory listing.
   external resources. Only open HTML from sources you trust.
 - The man reader supports common `man` and `mdoc` formatting. It ignores
   roff instructions such as file includes and does not invoke a formatter.
-- Other compression formats and GNU Info are on the
+- XZ uses LZMA2 and accepts dictionaries up to 64 MiB.
+- GNU Info is on the
   [reading roadmap](https://github.com/trobukan/docv/milestone/1).
 
 ## Development
