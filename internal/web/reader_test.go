@@ -177,3 +177,81 @@ func TestMarkdownReader(t *testing.T) {
 		}
 	}
 }
+
+func TestPlainTextReader(t *testing.T) {
+	const text = "\n\tPrimera línea\n  <h1>Texto</h1> & fin\n"
+	docs := fstest.MapFS{
+		"pkg/guide.TXT":   {Data: []byte(text)},
+		"pkg/ReadMe":      {Data: []byte("Léeme")},
+		"pkg/LICENSE":     {Data: []byte("Licencia")},
+		"pkg/copying":     {},
+		"pkg/invalid.txt": {Data: []byte{0xff}},
+		"pkg/binary.txt":  {Data: []byte("datos\x00")},
+		"pkg/actual.bin":  {Data: []byte("datos\x00")},
+	}
+	for _, mode := range []struct {
+		name    string
+		handler http.Handler
+		prefix  string
+	}{
+		{"catálogo", Catalog(docs), "/docs"},
+		{"directo", Reader(docs, "local"), ""},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, tc := range []struct {
+				path, accept, want string
+				status             int
+				rendered           bool
+			}{
+				{"guide.TXT", "text/html", "<pre class=\"plain-text\">\n\n\tPrimera línea\n  &lt;h1&gt;Texto&lt;/h1&gt; &amp; fin\n</pre>", 200, true},
+				{"ReadMe", "text/html", "Léeme</pre>", 200, true},
+				{"LICENSE", "text/html", "Licencia</pre>", 200, true},
+				{"copying", "text/html", "<pre class=\"plain-text\">\n</pre>", 200, true},
+				{"invalid.txt", "text/html", "El archivo no es texto plano UTF-8\n", 415, false},
+				{"binary.txt", "text/html", "El archivo no es texto plano UTF-8\n", 415, false},
+				{"actual.bin", "text/html", "datos\x00", 200, false},
+				{"guide.TXT?raw=1", "text/html", text, 200, false},
+				{"guide.TXT", "text/plain", text, 200, false},
+			} {
+				t.Run(tc.path+"/"+tc.accept, func(t *testing.T) {
+					req := httptest.NewRequest("GET", mode.prefix+"/pkg/"+tc.path, nil)
+					req.Header.Set("Accept", tc.accept)
+					w := httptest.NewRecorder()
+					mode.handler.ServeHTTP(w, req)
+					body := w.Body.String()
+					matches := body == tc.want
+					if tc.rendered {
+						matches = strings.Contains(body, tc.want) &&
+							w.Header().Get("Content-Type") == "text/html; charset=utf-8"
+					}
+					if w.Code != tc.status || !matches {
+						t.Errorf("GET %s: estado %d, cuerpo %q", req.URL, w.Code, body)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestPlainTextReaderSizeLimit(t *testing.T) {
+	const limit = 8 << 20
+	for _, tc := range []struct {
+		name         string
+		size, status int
+	}{
+		{"en el límite", limit, http.StatusOK},
+		{"sobre el límite", limit + 1, http.StatusRequestEntityTooLarge},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := []byte(strings.Repeat("a", tc.size-1) + "Z")
+			handler := Reader(fstest.MapFS{"README": {Data: file}}, "local")
+			req := httptest.NewRequest("GET", "/README", nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != tc.status || (tc.status == http.StatusOK && !strings.Contains(w.Body.String(), "Z</pre>")) {
+				t.Errorf("tamaño %d: se recibió estado %d, se esperaba %d con el contenido correspondiente", tc.size, w.Code, tc.status)
+			}
+		})
+	}
+}

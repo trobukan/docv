@@ -36,6 +36,9 @@
 			{{range .Entries}}<li><a href="{{.URL}}">{{.Name}}</a></li>
 			{{else}}<li>directorio vacío</li>{{end}}
 		</ul>
+		{{else if .Text}}
+		<article><pre class="plain-text">
+{{.Text}}</pre></article>
 		{{else}}
 		<details hidden>
 			<summary>índice</summary>
