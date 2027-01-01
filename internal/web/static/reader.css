@@ -1,6 +1,7 @@
 main { overflow-wrap: anywhere; }
 .path { display: block; }
 .path a { color: var(--text); }
+.info-nav { flex-wrap: wrap; justify-content: flex-start; gap: 8px 20px; }
 .framed { display: flex; flex-direction: column; height: 100dvh; }
 .framed header { margin-top: 0; flex: none; }
 .framed main { width: 100%; margin: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; }

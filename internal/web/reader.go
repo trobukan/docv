@@ -17,6 +17,7 @@ import (
 
 	"github.com/ulikunitz/xz"
 
+	"github.com/trobukan/docv/internal/infodoc"
 	"github.com/trobukan/docv/internal/manpage"
 	"github.com/trobukan/docv/internal/markdown"
 )
@@ -30,10 +31,16 @@ type article struct {
 	Content                 template.HTML
 	Text                    *string
 	Man                     *manpage.Page
+	Info                    *infoNode
 }
 
 type fileLink struct {
 	Name, URL string
+}
+
+type infoNode struct {
+	Name, Text string
+	Links      []fileLink
 }
 
 const documentSandbox = "sandbox allow-scripts allow-popups"
@@ -104,7 +111,7 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			return
 		}
 		if format != "html" || decompressedHTML || htmlPosition {
-			renderDocument(w, docs, name, data, format, compression, htmlPosition)
+			renderDocument(w, docs, name, data, format, compression, query)
 			return
 		}
 		query.Set("docv-position", "0")
@@ -125,6 +132,8 @@ func documentFormat(name string) string {
 		return "html"
 	case ".txt":
 		return "text"
+	case ".info":
+		return "info"
 	}
 	switch strings.ToLower(path.Base(name)) {
 	case "readme", "license", "licence", "copying", "authors", "changelog", "install", "news", "notice":
@@ -189,7 +198,7 @@ func renderArticle(w http.ResponseWriter, data article) {
 	}
 }
 
-func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format, compression string, htmlPosition bool) {
+func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, format, compression string, query url.Values) {
 	file, err := docs.Open(name)
 	if err != nil {
 		http.Error(w, "No se pudo abrir el documento", http.StatusForbidden)
@@ -197,6 +206,7 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 	}
 	defer file.Close()
 
+	htmlPosition := query.Has("docv-position")
 	if format == "html" && compression == "" {
 		writeHTML(w, file, "text/html; charset=utf-8", htmlPosition)
 		return
@@ -254,6 +264,9 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 			return
 		}
 		data.Man = &page
+	case "info":
+		renderInfo(w, string(source), data, query.Get("node"))
+		return
 	case "text":
 		text := string(source)
 		binary := !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
@@ -264,6 +277,40 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 			return
 		}
 		data.Text = &text
+	}
+	renderArticle(w, data)
+}
+
+func renderInfo(w http.ResponseWriter, source string, data article, name string) {
+	document, err := infodoc.Parse(source)
+	if err == infodoc.ErrSplit {
+		http.Error(w, "Los manuales Info divididos en varios archivos aún no son compatibles", http.StatusUnprocessableEntity)
+		return
+	}
+	if err != nil {
+		http.Error(w, "No se pudo interpretar el manual Info", http.StatusUnprocessableEntity)
+		return
+	}
+	if name == "" {
+		name = document.Start
+	}
+	node, ok := document.Nodes[name]
+	if !ok {
+		http.Error(w, "Nodo Info no disponible", http.StatusNotFound)
+		return
+	}
+	data.Info = &infoNode{Name: name, Text: node.Text}
+	for _, link := range []struct{ label, target string }{
+		{"Anterior", node.Prev},
+		{"Superior", node.Up},
+		{"Siguiente", node.Next},
+	} {
+		if _, exists := document.Nodes[link.target]; exists {
+			data.Info.Links = append(data.Info.Links, fileLink{
+				Name: link.label + ": " + link.target,
+				URL:  "?" + url.Values{"node": {link.target}}.Encode(),
+			})
+		}
 	}
 	renderArticle(w, data)
 }
