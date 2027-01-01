@@ -3,14 +3,14 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>{{.Package}} / {{.Name}} · docv</title>
+	<title>{{if .Info}}{{.Info.Name}} · {{end}}{{.Package}} / {{.Name}} · docv</title>
 	{{$assets := "/-docv"}}{{if .Catalog}}{{$assets = "/assets"}}{{end}}
 	<link rel="stylesheet" href="{{$assets}}/catalog.css">
 	<link rel="stylesheet" href="{{$assets}}/reader.css">
 	<script defer src="{{$assets}}/reader.js"></script>
 	<script defer src="{{$assets}}/bookmarks.js"></script>
 </head>
-<body {{if .Frame}}class="framed"{{end}}{{if not .Listing}} data-package="{{.Package}}" data-document="{{.Name}}"{{if .Catalog}} data-catalog{{end}}{{end}}>
+<body {{if .Frame}}class="framed"{{end}}{{if not .Listing}} data-package="{{.Package}}" data-document="{{.Name}}"{{if .Catalog}} data-catalog{{end}}{{end}}{{if .Info}} data-node="{{.Info.Name}}"{{end}}>
 	<header>
 		<a class="brand" href="#top" title="Volver al inicio">docv</a>
 		<nav>
@@ -44,8 +44,19 @@
 		{{else if .Listing}}
 		<ul>
 			{{range .Entries}}<li><a href="{{.URL}}">{{.Name}}</a></li>
-			{{else}}<li>directorio vacío</li>{{end}}
+		{{else}}<li>directorio vacío</li>{{end}}
 		</ul>
+		{{else if .Info}}
+		<article>
+			<h1>{{.Info.Name}}</h1>
+			{{if .Info.Links}}
+			<nav class="info-nav" aria-label="Nodos de GNU Info">
+				{{range .Info.Links}}<a href="{{.URL}}">{{.Name}}</a>{{end}}
+			</nav>
+			{{end}}
+			<pre class="plain-text">
+{{.Info.Text}}</pre>
+		</article>
 		{{else if .Text}}
 		<article><pre class="plain-text">
 {{.Text}}</pre></article>

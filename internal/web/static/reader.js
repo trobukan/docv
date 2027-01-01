@@ -41,10 +41,12 @@ for (const block of document.querySelectorAll('article pre')) {
 }
 
 function restoreReadingPosition() {
-	const { package: packageName, document: documentName } = document.body.dataset;
+	const { package: packageName, document: documentName, node } = document.body.dataset;
 	if (documentName === undefined) return;
 
-	const key = 'docv.position:' + JSON.stringify([packageName, documentName]);
+	const identity = [packageName, documentName];
+	if (node !== undefined) identity.push(node);
+	const key = 'docv.position:' + JSON.stringify(identity);
 	let saved = 0;
 	try {
 		const value = Number(localStorage.getItem(key));

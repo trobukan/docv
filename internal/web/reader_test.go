@@ -533,6 +533,67 @@ func gzipData(t *testing.T, source string) []byte {
 	return compressed.Bytes()
 }
 
+func TestInfoReader(t *testing.T) {
+	const manual = "Preámbulo\n" +
+		"\x1f\nFile: demo.info,\tNode: Opciones, avanzadas,\tPrevious: Top,\tUp: Top,\tNext: Ausente\n\n  Texto <literal>\n" +
+		"\x1f\f\r\nFile: demo.info,  Node: Top,  Next: Opciones, avanzadas,  Up: (dir)\r\n\r\nInicio del manual\r\n" +
+		"\x00\x08[index\x00\x08]\n" +
+		"\x1f\nTag Table:\nNode: Top\x7f123\n"
+	bzip := decodeBzip2Fixture(t, "QlpoOTFBWSZTWbI5rBsAAAT/gAAQAADABRAQASHMAB+n11AgAHQSqMgGEGg0PU2oJRJptIAAaNAlyznjwgEAiFKisqCz18VIoyKokmHE3LweHAwTe0yK5EjtYFxQYdZvGvQbQiRQ2ME5X5TUX8XckU4UJCyOawbA")
+	handler := Catalog(fstest.MapFS{
+		"pkg/demo.info":       {Data: []byte(manual)},
+		"pkg/demo.info.gz":    {Data: gzipData(t, manual)},
+		"pkg/demo.info.bz2":   {Data: bzip},
+		"pkg/demo.INFO.XZ":    {Data: xzData(t, manual)},
+		"pkg/standalone.info": {Data: []byte("\x1f\nFile: standalone.info, Node: Capítulo\n\nSin nodo Top\n")},
+		"pkg/split.info":      {Data: []byte("\x1f\nIndirect:\nsplit.info-1: 100\n")},
+		"pkg/invalid.info":    {Data: []byte("sin nodos")},
+	})
+
+	for _, tc := range []struct {
+		path   string
+		status int
+		want   []string
+		absent []string
+	}{
+		{"?files", 200, []string{`href="./demo.info"`}, nil},
+		{"demo.info", 200,
+			[]string{`data-node="Top"`, "<h1>Top</h1>", "Inicio del manual", `href="?node=Opciones%2C&#43;avanzadas">Siguiente: Opciones, avanzadas`},
+			[]string{"Superior:", "Preámbulo", "Tag Table", "[index", "Texto &lt;literal&gt;"}},
+		{"demo.info?node=Opciones%2C+avanzadas", 200,
+			[]string{`data-node="Opciones, avanzadas"`, `<h1>Opciones, avanzadas</h1>`, `  Texto &lt;literal&gt;`, `href="?node=Top">Anterior: Top`, `href="?node=Top">Superior: Top`},
+			[]string{"Siguiente:", "Ausente", "Inicio del manual"}},
+		{"demo.info?node=Ausente", 404, []string{"Nodo Info no disponible"}, nil},
+		{"demo.info.gz", 200, []string{`<h1>Top</h1>`, "Inicio del manual"}, nil},
+		{"demo.info.bz2?node=Segundo", 200, []string{`<h1>Segundo</h1>`, "Otro nodo", `href="?node=Top">Anterior: Top`}, nil},
+		{"demo.INFO.XZ?node=Opciones%2C+avanzadas", 200, []string{`<h1>Opciones, avanzadas</h1>`, "Texto &lt;literal&gt;"}, nil},
+		{"standalone.info", 200, []string{`<h1>Capítulo</h1>`, "Sin nodo Top"}, []string{"Nodos de GNU Info"}},
+		{"split.info", 422, []string{"Los manuales Info divididos"}, nil},
+		{"invalid.info", 422, []string{"No se pudo interpretar el manual Info"}, nil},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/docs/pkg/"+tc.path, nil)
+			req.Header.Set("Accept", "text/html")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			body := w.Body.String()
+			if w.Code != tc.status {
+				t.Fatalf("esperado %d, recibido %d: %s", tc.status, w.Code, body)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("falta %q en %s", want, body)
+				}
+			}
+			for _, absent := range tc.absent {
+				if strings.Contains(body, absent) {
+					t.Errorf("apareció %q en %s", absent, body)
+				}
+			}
+		})
+	}
+}
+
 func TestManReader(t *testing.T) {
 	const traditional = `.\" cabecera
 .TH DOCVDEMO 1

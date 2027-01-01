@@ -67,6 +67,8 @@ Available documents vary by distribution. The interface is in Spanish.
   are available in the package's documentation directory.
 - Open supported documents ending in `.gz`, `.bz2` or `.xz` from **archivos**
   without extracting them first. The decompressed size limit is 8 MiB.
+- Open `.info` manuals from **archivos** and follow the previous, next and
+  parent node links when their targets are in the same manual.
 
 ## How it works
 
@@ -94,8 +96,9 @@ If none match, docv shows a directory listing.
 - The man reader supports common `man` and `mdoc` formatting. It ignores
   roff instructions such as file includes and does not invoke a formatter.
 - XZ uses LZMA2 and accepts dictionaries up to 64 MiB.
-- GNU Info is on the
-  [reading roadmap](https://github.com/trobukan/docv/milestone/1).
+- The GNU Info reader accepts single-file UTF-8 manuals in the package's
+  documentation directory. Menus and inline references are displayed as text;
+  split manuals and links to other manuals are not supported.
 
 ## Development
 
@@ -121,6 +124,7 @@ Run `make help` for all targets.
 |---|---|
 | `cmd/docv` | CLI flags and server startup |
 | `internal/docs` | Starting document selection |
+| `internal/infodoc` | GNU Info node parsing |
 | `internal/manpage` | Man page parsing |
 | `internal/markdown` | Markdown rendering and syntax highlighting |
 | `internal/web` | HTTP routes, catalog, reader, templates and static assets |
