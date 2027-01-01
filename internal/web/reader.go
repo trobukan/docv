@@ -15,6 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/ulikunitz/xz"
+
 	"github.com/trobukan/docv/internal/manpage"
 	"github.com/trobukan/docv/internal/markdown"
 )
@@ -81,6 +83,8 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			compression = "gzip"
 		case ".bz2":
 			compression = "bzip2"
+		case ".xz":
+			compression = "XZ"
 		}
 		compressed := compression != ""
 		innerName := name
@@ -210,6 +214,13 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 		reader = decoded
 	case "bzip2":
 		reader = bzip2.NewReader(file)
+	case "XZ":
+		config := xz.ReaderConfig{DictCap: 64 << 20}
+		reader, err = config.NewReader(file)
+		if err != nil {
+			http.Error(w, "No se pudo descomprimir el archivo XZ", http.StatusUnprocessableEntity)
+			return
+		}
 	}
 
 	const limit = 8 << 20
