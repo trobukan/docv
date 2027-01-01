@@ -45,7 +45,17 @@
 			<summary>índice</summary>
 			<div id="toc"></div>
 		</details>
-		<article>{{.Content}}</article>
+		<article>{{if .Man}}
+			<h1>{{.Man.Title}}</h1>
+			{{range $i, $block := .Man.Blocks}}
+				{{if eq .Kind "section"}}<h2 id="man-{{$i}}">{{.Text}}</h2>
+				{{else if eq .Kind "subsection"}}<h3 id="man-{{$i}}">{{.Text}}</h3>
+				{{else if eq .Kind "option"}}<p class="man-option"><strong>{{.Text}}</strong></p>
+				{{else if eq .Kind "example"}}<pre class="plain-text"><code>{{.Text}}</code></pre>
+				{{else}}<p>{{.Text}}</p>
+				{{end}}
+			{{end}}
+		{{else}}{{.Content}}{{end}}</article>
 		{{end}}
 	</main>
 </body>

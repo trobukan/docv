@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/trobukan/docv/internal/manpage"
 	"github.com/trobukan/docv/internal/markdown"
 )
 
@@ -25,6 +26,7 @@ type article struct {
 	Frame                   string
 	Content                 template.HTML
 	Text                    *string
+	Man                     *manpage.Page
 }
 
 type fileLink struct {
@@ -115,6 +117,9 @@ func documentFormat(name string) string {
 	switch strings.ToLower(path.Base(name)) {
 	case "readme", "license", "licence", "copying", "authors", "changelog", "install", "news", "notice":
 		return "text"
+	}
+	if manpage.IsName(name) {
+		return "man"
 	}
 	return ""
 }
@@ -220,6 +225,13 @@ func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article
 			http.Error(w, "No se pudo convertir el documento", http.StatusInternalServerError)
 			return
 		}
+	case "man":
+		page, err := manpage.Parse(string(source))
+		if err != nil {
+			http.Error(w, "No se pudo interpretar la página man", http.StatusUnprocessableEntity)
+			return
+		}
+		data.Man = &page
 	case "text":
 		text := string(source)
 		binary := !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
