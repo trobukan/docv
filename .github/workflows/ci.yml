@@ -35,20 +35,19 @@ jobs:
     name: Verificar enlaces del README
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
     steps:
-      - name: Comprobar enlaces con Linkcheck v0.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Comprobar enlaces con Linkcheck v0.2.0
         shell: bash
         run: |
           cd "$(mktemp -d "$RUNNER_TEMP/linkcheck.XXXXXX")"
-          archive=linkcheck_0.1.0_linux_amd64.tar.gz
+          archive=linkcheck_0.2.0_linux_amd64.tar.gz
           curl --fail --silent --show-error --location --retry 2 --max-time 30 \
-            --output "$archive" "https://github.com/trobukan/linkcheck/releases/download/v0.1.0/$archive"
-          printf '%s  %s\n' '0e16bfdf7f051cdb4ec4ae99c99542182beba1a2231fb1d8288d06e001339d23' "$archive" \
+            --output "$archive" "https://github.com/trobukan/linkcheck/releases/download/v0.2.0/$archive"
+          printf '%s  %s\n' '7f61e61aa76cb6cc3d16ed3b1d0bc94a000600e559f2217ff9cdd4e480f9dccd' "$archive" \
             | sha256sum --check --strict
           tar -xzf "$archive" linkcheck
 
-          printf '%s\n' \
-            'https://github.com/trobukan/docv/releases' \
-            'https://github.com/trobukan/docv/milestone/1' > urls.txt
-          ./linkcheck --concurrency 2 --timeout 15s urls.txt
+          ./linkcheck --concurrency 2 --timeout 15s --markdown "$GITHUB_WORKSPACE/README.md"
