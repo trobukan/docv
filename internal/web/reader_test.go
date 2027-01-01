@@ -451,6 +451,7 @@ docvdemo -o notas
 		{"?files", 200, []string{`href="./docvdemo.1"`, `href="./docvdemo.3p.gz"`}},
 		{"docvdemo.1", 200, []string{
 			"<h1>DOCVDEMO(1)</h1>", ">OPTIONS</h2>", ">Una opción adicional</h3>",
+			`id="man-2"><span id="man-section-1-options" data-section-anchor>`,
 			"<strong>--local</strong>", "Lee archivos locales.", "<strong>•</strong>",
 			"<pre class=\"plain-text\"><code>docvdemo --local\n  salida &lt;literal&gt;</code></pre>",
 		}},

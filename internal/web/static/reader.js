@@ -24,18 +24,6 @@ for (const image of document.querySelectorAll('article img')) {
 	}
 }
 
-const toc = document.querySelector('#toc');
-for (const heading of document.querySelectorAll('article :is(h1,h2,h3)[id]')) {
-	const text = heading.textContent.trim();
-	if (!text) continue;
-	const link = document.createElement('a');
-	link.href = '#' + heading.id;
-	link.textContent = text;
-	if (heading.tagName === 'H3') link.className = 'sub';
-	toc.append(link);
-}
-if (toc) toc.parentElement.hidden = toc.childElementCount < 2;
-
 for (const block of document.querySelectorAll('article pre')) {
 	const copy = document.createElement('button');
 	copy.className = 'copy';
