@@ -8,8 +8,9 @@
 	<link rel="stylesheet" href="{{$assets}}/catalog.css">
 	<link rel="stylesheet" href="{{$assets}}/reader.css">
 	<script defer src="{{$assets}}/reader.js"></script>
+	<script defer src="{{$assets}}/bookmarks.js"></script>
 </head>
-<body {{if .Frame}}class="framed"{{end}}{{if not .Listing}} data-package="{{.Package}}" data-document="{{.Name}}"{{end}}>
+<body {{if .Frame}}class="framed"{{end}}{{if not .Listing}} data-package="{{.Package}}" data-document="{{.Name}}"{{if .Catalog}} data-catalog{{end}}{{end}}>
 	<header>
 		<a class="brand" href="#top" title="Volver al inicio">docv</a>
 		<nav>
@@ -29,6 +30,14 @@
 				{{- end -}}
 			{{- end -}}
 		</nav>
+		{{if not .Listing}}
+		<details id="bookmarks" hidden>
+			<summary>marcadores</summary>
+			<p id="bookmark-status" role="status"></p>
+			<p id="bookmarks-empty">sin marcadores</p>
+			<ul id="bookmark-list"></ul>
+		</details>
+		{{end}}
 		{{if .Frame}}
 		<iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" data-src="{{.Frame}}"></iframe>
 		<noscript><iframe sandbox="allow-scripts allow-popups" title="{{.Name}}" src="{{.Frame}}"></iframe></noscript>
@@ -48,8 +57,8 @@
 		<article>{{if .Man}}
 			<h1>{{.Man.Title}}</h1>
 			{{range $i, $block := .Man.Blocks}}
-				{{if eq .Kind "section"}}<h2 id="man-{{$i}}">{{.Text}}</h2>
-				{{else if eq .Kind "subsection"}}<h3 id="man-{{$i}}">{{.Text}}</h3>
+				{{if eq .Kind "section"}}<h2 id="man-{{$i}}"><span id="{{.Anchor}}" data-section-anchor></span>{{.Text}}</h2>
+				{{else if eq .Kind "subsection"}}<h3 id="man-{{$i}}"><span id="{{.Anchor}}" data-section-anchor></span>{{.Text}}</h3>
 				{{else if eq .Kind "option"}}<p class="man-option"><strong>{{.Text}}</strong></p>
 				{{else if eq .Kind "example"}}<pre class="plain-text"><code>{{.Text}}</code></pre>
 				{{else}}<p>{{.Text}}</p>

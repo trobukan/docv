@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -15,6 +16,7 @@ type Page struct {
 
 type Block struct {
 	Kind, Text string
+	Anchor     string
 }
 
 var (
@@ -51,7 +53,7 @@ func Parse(source string) (Page, error) {
 			kind, text = "example", strings.TrimSuffix(text, "\n")
 		}
 		if text != "" {
-			page.Blocks = append(page.Blocks, Block{kind, text})
+			page.Blocks = append(page.Blocks, Block{Kind: kind, Text: text})
 		}
 		body.Reset()
 	}
@@ -59,7 +61,7 @@ func Parse(source string) (Page, error) {
 		text = escapes.Replace(font.ReplaceAllLiteralString(text, ""))
 		if pending != "" {
 			if text = strings.TrimSpace(text); text != "" {
-				page.Blocks = append(page.Blocks, Block{pending, text})
+				page.Blocks = append(page.Blocks, Block{Kind: pending, Text: text})
 				pending = ""
 			}
 			return
@@ -166,7 +168,7 @@ func Parse(source string) (Page, error) {
 		case "Dl", "D1":
 			flush()
 			if args != "" {
-				page.Blocks = append(page.Blocks, Block{"example", escapes.Replace(mdocText(macroArgs(args)))})
+				page.Blocks = append(page.Blocks, Block{Kind: "example", Text: escapes.Replace(mdocText(macroArgs(args)))})
 			}
 		case "B", "I", "SM", "SB":
 			addText(strings.Join(macroArgs(args), " "))
@@ -188,6 +190,15 @@ func Parse(source string) (Page, error) {
 	flush()
 	if page.Title == "" || len(page.Blocks) == 0 {
 		return Page{}, errors.New("manual sin cabecera o contenido reconocido")
+	}
+	headings := make(map[string]int)
+	for i := range page.Blocks {
+		block := &page.Blocks[i]
+		if block.Kind == "section" || block.Kind == "subsection" {
+			slug := strings.Join(strings.Fields(strings.ToLower(block.Text)), "-")
+			headings[slug]++
+			block.Anchor = "man-section-" + strconv.Itoa(headings[slug]) + "-" + slug
+		}
 	}
 	return page, nil
 }
