@@ -25,6 +25,7 @@ article :is(td,th) { border: 1px solid var(--line); padding: 6px 12px; }
 article hr { border: none; border-top: 1px solid var(--line); }
 article code { font-family: inherit; background: var(--line); }
 article pre { padding: 16px; background: var(--line); overflow: auto; font: inherit; font-size: 14px; }
+article pre.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 article pre {
 	--keyword: #c4afff;
 	--string: #a8d9a4;

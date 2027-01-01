@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/trobukan/docv/internal/markdown"
 )
@@ -20,6 +22,7 @@ type article struct {
 	Entries                 []fileLink
 	Frame                   string
 	Content                 template.HTML
+	Text                    *string
 }
 
 type fileLink struct {
@@ -66,7 +69,8 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 		}
 		ext := strings.ToLower(path.Ext(name))
 		isMarkdown := ext == ".md" || ext == ".markdown"
-		if !isMarkdown && !(browser && (ext == ".html" || ext == ".htm")) {
+		isText := browser && isPlainTextName(name, ext)
+		if !isMarkdown && !isText && !(browser && (ext == ".html" || ext == ".htm")) {
 			serveFile()
 			return
 		}
@@ -74,8 +78,8 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 			serveFile()
 			return
 		}
-		if isMarkdown {
-			renderMarkdown(w, docs, name, data)
+		if isMarkdown || isText {
+			renderDocument(w, docs, name, data, isMarkdown)
 			return
 		}
 		query.Set("raw", "1")
@@ -83,6 +87,17 @@ func Reader(docs fs.FS, pkg string) http.Handler {
 		renderArticle(w, data)
 	})
 	return mux
+}
+
+func isPlainTextName(name, ext string) bool {
+	if ext == ".txt" {
+		return true
+	}
+	switch strings.ToLower(path.Base(name)) {
+	case "readme", "license", "licence", "copying", "authors", "changelog", "install", "news", "notice":
+		return true
+	}
+	return false
 }
 
 func renderListing(w http.ResponseWriter, docs fs.FS, dir string, data article) {
@@ -138,7 +153,7 @@ func renderArticle(w http.ResponseWriter, data article) {
 	}
 }
 
-func renderMarkdown(w http.ResponseWriter, docs fs.FS, name string, data article) {
+func renderDocument(w http.ResponseWriter, docs fs.FS, name string, data article, isMarkdown bool) {
 	file, err := docs.Open(name)
 	if err != nil {
 		http.Error(w, "No se pudo abrir el documento", http.StatusForbidden)
@@ -155,10 +170,22 @@ func renderMarkdown(w http.ResponseWriter, docs fs.FS, name string, data article
 		http.Error(w, "El documento supera los 8 MiB", http.StatusRequestEntityTooLarge)
 		return
 	}
-	data.Content, err = markdown.Render(source)
-	if err != nil {
-		http.Error(w, "No se pudo convertir el documento", http.StatusInternalServerError)
-		return
+	if isMarkdown {
+		data.Content, err = markdown.Render(source)
+		if err != nil {
+			http.Error(w, "No se pudo convertir el documento", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		text := string(source)
+		binary := !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
+			return unicode.IsControl(r) && !strings.ContainsRune("\t\n\r\f", r)
+		})
+		if binary {
+			http.Error(w, "El archivo no es texto plano UTF-8", http.StatusUnsupportedMediaType)
+			return
+		}
+		data.Text = &text
 	}
 	renderArticle(w, data)
 }
