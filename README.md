@@ -6,7 +6,8 @@
 
 Read the documentation already installed on your Linux machine. Run `docv` to
 search `/usr/share/doc` in your browser, or `docv btop` to jump straight to
-the docs for an installed package. The catalog and Markdown reader work offline.
+the docs for an installed package. The catalog and built-in document readers
+work offline.
 
 | Package catalog · dark theme | Markdown reader · light theme |
 |---|---|
@@ -16,7 +17,8 @@ the docs for an installed package. The catalog and Markdown reader work offline.
 
 Download `checksums.txt` and the archive for your Linux machine from
 [Releases](https://github.com/trobukan/docv/releases). Choose `amd64` for
-`x86_64` or `arm64` for `aarch64`. The current release is an **alpha**.
+`x86_64` or `arm64` for `aarch64`. See the [changelog](CHANGELOG.md) for
+what changed in each version.
 
 In the download directory, verify the archive:
 
@@ -63,6 +65,8 @@ Available documents vary by distribution. The interface is in Spanish.
   saved in that tab.
 - In Markdown, use the table of contents to jump between headings or copy code
   from a block. Tables, relative links and local images are supported.
+- Reopen a document to resume reading. Use the star in the Markdown or man
+  table of contents to save a section in **marcadores**.
 - Open man pages such as `tool.1` or `tool.1.gz` from **archivos** when they
   are available in the package's documentation directory.
 - Open supported documents ending in `.gz`, `.bz2` or `.xz` from **archivos**
@@ -133,3 +137,4 @@ Run `make help` for all targets.
 
 docv is available under the [MIT License](LICENSE). The bundled JetBrains Mono
 font is distributed under the [SIL Open Font License](internal/web/static/OFL.txt).
+See [third-party notices](THIRD_PARTY_NOTICES.txt) for the Go runtime and libraries.
