@@ -11,7 +11,7 @@ import (
 func StartPath(docs fs.FS) (string, error) {
 	entries, err := fs.ReadDir(docs, ".")
 	if err != nil {
-		return "", fmt.Errorf("listar documentación: %w", err)
+		return "", fmt.Errorf("list documentation files: %w", err)
 	}
 	files := make(map[string]string)
 	var html []string
